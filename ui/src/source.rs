@@ -218,7 +218,7 @@ fn main() {{
                 }
             }
         };
-        write(&format!("code/{id}.html"), html.into_string());
+        write(&format!("code/{id}/index.html"), html.into_string());
         let dir = Path::new(SITE).join("download");
         fs::create_dir_all(&dir).unwrap();
         let mut zip = ZipWriter::new(fs::File::create(dir.join(format!("{id}.zip"))).unwrap());

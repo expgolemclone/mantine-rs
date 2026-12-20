@@ -185,7 +185,7 @@ async function switchView(card, view) {
   if (!preview && !code.childElementCount) {
     code.textContent = "Loading source…";
     try {
-      const response = await fetch("code/" + card.id + ".html");
+      const response = await fetch("code/" + card.id + "/");
       if (!response.ok) throw new Error(response.status);
       code.innerHTML = await response.text();
     } catch {

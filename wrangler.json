@@ -1,0 +1,4 @@
+{
+  "name": "mantine-rs",
+  "pages_build_output_dir": "target/site"
+}

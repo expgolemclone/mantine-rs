@@ -12,6 +12,7 @@ const REPO: &str = "https://github.com/expgolemclone/mantine-rs";
 const DOCS: &str = "https://docs.rs/mantine/latest/mantine/";
 const UPSTREAM: &str = "https://ui.mantine.dev";
 const SITE: &str = "target/site";
+const PUBLIC_URL: &str = "https://mantine-rs.pages.dev/";
 
 #[derive(Deserialize)]
 struct Group {
@@ -131,9 +132,14 @@ fn footer() -> Markup {
     }
 }
 
-fn page(base: &str, title: &str, description: &str, kind: &str, body: Markup) -> Markup {
+fn write_page(path: &str, title: &str, description: &str, kind: &str, body: Markup) {
     let title = format!("{title} · Mantine UI for Rust");
-    html! {
+    let base = match path {
+        "404.html" => PUBLIC_URL.to_owned(),
+        "index.html" => "./".to_owned(),
+        _ => "../".repeat(path.matches('/').count()),
+    };
+    let page = html! {
         (DOCTYPE)
         html lang="en" {
             head {
@@ -141,6 +147,13 @@ fn page(base: &str, title: &str, description: &str, kind: &str, body: Markup) ->
                 meta name="viewport" content="width=device-width, initial-scale=1";
                 base href=(base);
                 title { (title) }
+                @if path == "404.html" {
+                    meta name="robots" content="noindex";
+                } @else {
+                    @let url = format!("{PUBLIC_URL}{}", path.trim_end_matches("index.html"));
+                    link rel="canonical" href=(url);
+                    meta property="og:url" content=(url);
+                }
                 meta name="description" content=(description);
                 meta property="og:title" content=(title);
                 meta property="og:description" content=(description);
@@ -150,7 +163,7 @@ fn page(base: &str, title: &str, description: &str, kind: &str, body: Markup) ->
                 link rel="preload" href="outfit.woff2" as="font" type="font/woff2" crossorigin;
                 script { (PreEscaped(include_str!("theme.js"))) }
                 @if kind == "category" || kind == "single" {
-                    link rel="modulepreload" href="mantine_ui.js";
+                    link rel="modulepreload" href="mantine_ui.js" crossorigin;
                     link rel="preload" href="mantine_ui_bg.wasm" as="fetch" type="application/wasm" crossorigin;
                     link rel="stylesheet" href="mantine.css";
                     link rel="stylesheet" href="examples.css";
@@ -166,10 +179,11 @@ fn page(base: &str, title: &str, description: &str, kind: &str, body: Markup) ->
                 div role="status" id="ui-status" {}
             }
         }
-    }
+    };
+    write(path, page.into_string());
 }
 
-fn home(groups: &[Group], count: usize) -> Markup {
+fn write_home(groups: &[Group], count: usize) {
     let description = format!(
         "Explore {count} interactive Mantine components for Leptos. Preview responsive designs and copy the Rust code and CSS into your project."
     );
@@ -231,7 +245,13 @@ fn home(groups: &[Group], count: usize) -> Markup {
             }
         }
     };
-    page("./", "Components for Leptos", &description, "home", body)
+    write_page(
+        "index.html",
+        "Components for Leptos",
+        &description,
+        "home",
+        body,
+    );
 }
 
 fn canvas(category: &Category, example: &Example, single: bool) -> Markup {
@@ -276,7 +296,7 @@ fn canvas(category: &Category, example: &Example, single: bool) -> Markup {
     }
 }
 
-fn category_page(category: &Category) -> Markup {
+fn write_category(category: &Category, link: &str) {
     let body = html! {
         div class="ui-container ui-list" {
             a class="ui-back" href="./#main" { (icon(TbArrowLeftOutline.data)) "All categories" }
@@ -292,8 +312,8 @@ fn category_page(category: &Category) -> Markup {
             @for e in &category.examples { (canvas(category,e,false)) }
         }
     };
-    page(
-        "../../",
+    write_page(
+        &format!("{link}index.html"),
         &category.title,
         &format!(
             "Explore {} built with Mantine and Leptos. Preview and copy working Rust examples.",
@@ -301,7 +321,7 @@ fn category_page(category: &Category) -> Markup {
         ),
         "category",
         body,
-    )
+    );
 }
 
 fn write(path: &str, contents: impl AsRef<[u8]>) {
@@ -364,32 +384,28 @@ fn main() {
     let mut sources = source::Sources::new();
     for c in groups.iter().flat_map(|g| &g.categories) {
         let link = format!("category/{}/", c.id);
-        write(&format!("{link}index.html"), category_page(c).into_string());
+        write_category(c, &link);
         search.push(json!([c.title, "Category", &link, &c.id]));
         for e in &c.examples {
             count += 1;
             let id = slug(&e.name);
             let url = format!("component/{id}/");
             search.push(json!([e.title, c.title, url, e.name]));
-            write(
+            write_page(
                 &format!("{url}index.html"),
-                page(
-                    "../../",
-                    &e.title,
-                    &format!(
-                        "{} — a live Mantine example with Rust and CSS for Leptos.",
-                        e.title
-                    ),
-                    "single",
-                    canvas(c, e, true),
-                )
-                .into_string(),
+                &e.title,
+                &format!(
+                    "{} — a live Mantine example with Rust and CSS for Leptos.",
+                    e.title
+                ),
+                "single",
+                canvas(c, e, true),
             );
             demos.push_str(&sources.export(c, e, &id));
             demos.push('\n');
         }
     }
-    write("index.html", home(&groups, count).into_string());
+    write_home(&groups, count);
     write("search.json", serde_json::to_vec(&search).unwrap());
     write(
         "mantine.css",
@@ -416,9 +432,26 @@ fn main() {
     };
     write("licenses/mantine.txt", mantine_styles::LICENSE);
     write("licenses/rust.txt", include_str!("../../LICENSE"));
-    write(
+    write_page(
         "licenses/index.html",
-        page("../", "Licenses", "Source and credits", "other", licenses).into_string(),
+        "Licenses",
+        "Source and credits",
+        "other",
+        licenses,
+    );
+    let not_found = html! {
+        div class="ui-container ui-list" {
+            a class="ui-back" href="./#main" { (icon(TbArrowLeftOutline.data)) "All categories" }
+            h1 { "404 · Page not found" }
+            p { "Search for a component or browse all categories." }
+        }
+    };
+    write_page(
+        "404.html",
+        "Page not found",
+        "Page not found",
+        "other",
+        not_found,
     );
     println!("Built {count} examples in {SITE}");
 }
