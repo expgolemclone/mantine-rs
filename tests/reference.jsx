@@ -29,6 +29,63 @@ export function reference(element, scheme) {
       <div><M.RingProgress sections={[{ value: 30, color:'blue' }]}/></div>
       <div><M.SemiCircleProgress value={40}/></div>
       <div><M.Burger opened aria-label="Menu"/></div>
+      <div><M.Anchor href="#">Link</M.Anchor></div>
+      <div><M.Text size="sm" inline>Text</M.Text></div>
+      <div><M.Title order={3}>Heading</M.Title></div>
+      <div><M.Code block>let i = 0;</M.Code></div>
+      <div><M.Kbd>Ctrl</M.Kbd></div>
+      <div><M.Blockquote cite="Author">Quote</M.Blockquote></div>
+      <div><M.Mark>Key</M.Mark></div>
+      <div><M.List><M.ListItem>Item</M.ListItem></M.List></div>
+      <div><M.Typography>Body</M.Typography></div>
+      <div><M.Highlight highlight="lo">Hello there</M.Highlight></div>
+      <div><M.Badge color="cyan" variant="light">Word</M.Badge></div>
+      <div><M.ThemeIcon>x</M.ThemeIcon></div>
+      <div><M.Avatar name="Ben White"/></div>
+      <div><M.Indicator label="3">Test</M.Indicator></div>
+      <div><M.Pill>Red</M.Pill></div>
+      <div><M.Card padding="md"><M.CardSection>Inside</M.CardSection></M.Card></div>
+      <div><M.Alert title="Title">Body</M.Alert></div>
+      <div><M.Notification title="Title" withCloseButton={false}>Message</M.Notification></div>
+      <div><M.Skeleton height="48px"/></div>
+      <div><M.Table striped withTableBorder><M.TableThead><M.TableTr><M.TableTh>Key</M.TableTh></M.TableTr></M.TableThead><M.TableTbody><M.TableTr><M.TableTd>Value</M.TableTd></M.TableTr></M.TableTbody></M.Table></div>
+      <div><M.DataList><M.DataListItem><M.DataListItemLabel>Key</M.DataListItemLabel><M.DataListItemValue>Value</M.DataListItemValue></M.DataListItem></M.DataList></div>
+      <div><M.Group gap="xs" grow><span>One</span><span>Two</span></M.Group></div>
+      <div><M.Stack gap="md"><div>a</div><div>b</div></M.Stack></div>
+      <div><M.Flex gap="sm" align="center"><span>One</span><span>Two</span></M.Flex></div>
+      <div><M.Space h="md"/></div>
+      <div><M.Divider label="Or"/></div>
+      <div><M.Center>Middle</M.Center></div>
+      <div><M.Container size="sm">Pane</M.Container></div>
+      <div><M.SimpleGrid cols={2}><div>1</div><div>2</div></M.SimpleGrid></div>
+      <div><M.Grid><M.GridCol span={4}>1</M.GridCol><M.GridCol span={8}>2</M.GridCol></M.Grid></div>
+      <div><M.Checkbox label="React" description="Info" defaultChecked/></div>
+      <div><M.Radio label="Radio" color="red" size="md" defaultChecked/></div>
+      <div><M.Switch label="Switch" onLabel="1" offLabel="0" size="md" defaultChecked/></div>
+      <div><M.Chip defaultChecked>Chip</M.Chip></div>
+      <div><M.Fieldset legend="Field">Body</M.Fieldset></div>
+      <div><M.SegmentedControl data={['A','B','C']}/></div>
+      <div><M.CheckboxCard checked><M.CheckboxIndicator/></M.CheckboxCard></div>
+      <div><M.Tabs defaultValue="a" keepMounted><M.TabsList><M.TabsTab value="a">One</M.TabsTab><M.TabsTab value="b">Two</M.TabsTab></M.TabsList><M.TabsPanel value="a">Panel A</M.TabsPanel><M.TabsPanel value="b">Panel B</M.TabsPanel></M.Tabs></div>
+      <div><M.Accordion variant="separated" defaultValue="a"><M.AccordionItem value="a"><M.AccordionControl>One</M.AccordionControl><M.AccordionPanel>Text</M.AccordionPanel></M.AccordionItem></M.Accordion></div>
+      <div><M.NavLink active label="Link" href="#" description="Desc"/></div>
+      <div><M.Spoiler showLabel="More" hideLabel="Less">content</M.Spoiler></div>
+      <div><M.Pagination total={9} defaultValue={3}/></div>
+      <div><M.Timeline active={0}><M.TimelineItem title="Download">Today</M.TimelineItem><M.TimelineItem title="Next">Tomorrow</M.TimelineItem></M.Timeline></div>
+      <div><M.Toolbar><M.ToolbarGroup><M.ToolbarToggle>B</M.ToolbarToggle></M.ToolbarGroup><M.ToolbarDivider/></M.Toolbar></div>
+      <div><M.Stepper active={1}><M.StepperStep label="One" description="First">A</M.StepperStep><M.StepperStep label="Two">B</M.StepperStep><M.StepperStep label="Three">C</M.StepperStep></M.Stepper></div>
+      <div><M.NumberInput label="Number" defaultValue={42}/></div>
+      <div><M.Stat label="Profit" value={45} diff={20}/></div>
+      <div><M.RollingNumber value={123}/></div>
+      <div><M.Slider defaultValue={30} marks={[{value:20,label:'a'}]}/></div>
+      <div><M.RangeSlider defaultValue={[10,70]}/></div>
+      <div><M.AngleSlider defaultValue={45}/></div>
+      <div><M.CompareSlider before="Left" after="Right"/></div>
+      <div><M.Rating defaultValue={1} count={3}/></div>
+      <div><M.Select data={['A','B']} defaultValue="B" label="Pick one"/></div>
+      <div><M.MultiSelect data={['A','B']} defaultValue={['B']}/></div>
+      <div><M.Autocomplete data={['A','B']} placeholder="Type here"/></div>
+      <div><M.TagsInput label="Tags"/></div>
     </M.MantineProvider>
   ));
 }

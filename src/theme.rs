@@ -1,5 +1,5 @@
 use crate::classes::COLORS;
-use leptos::prelude::*;
+use leptos::{context::Provider, prelude::*};
 use std::{collections::BTreeMap, fmt::Write, sync::Arc};
 
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq)]
@@ -132,7 +132,7 @@ impl Theme {
         css
     }
 
-    fn swatch<'a>(&'a self, name: &str, shade: usize) -> Option<&'a str> {
+    pub(crate) fn swatch<'a>(&'a self, name: &str, shade: usize) -> Option<&'a str> {
         self.colors
             .get(name)
             .and_then(|s| s.get(shade))
@@ -406,7 +406,6 @@ pub fn MantineProvider(
 ) -> impl IntoView {
     let css = theme.css(":root");
     let respect = theme.respect_reduced_motion;
-    provide_context(Arc::new(theme));
     Effect::new(move |_| {
         let scheme = color_scheme.get();
         let root = document().document_element().unwrap();
@@ -429,7 +428,7 @@ pub fn MantineProvider(
             StoredValue::new_local(listener);
         }
     });
-    view! { {(!css.is_empty()).then(||view!{<style>{css}</style>})} {children()} }
+    view! { {(!css.is_empty()).then(||view!{<style>{css}</style>})} <Provider value=Arc::new(theme)>{children()}</Provider> }
 }
 
 pub(crate) fn set(buf: &mut String, key: &str, value: &str) {

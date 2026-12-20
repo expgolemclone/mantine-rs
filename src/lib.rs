@@ -1,6 +1,7 @@
 //! Native Leptos components using Mantine's CSS modules.
 #[rustfmt::skip]
 pub mod classes;
+mod dom;
 mod theme;
 pub use theme::*;
 mod buttons;
@@ -13,3 +14,25 @@ mod surfaces;
 pub use surfaces::*;
 mod progress;
 pub use progress::*;
+mod layout;
+pub use layout::*;
+mod typography;
+pub use typography::*;
+mod display;
+pub use display::*;
+mod table;
+pub use table::*;
+mod checks;
+pub use checks::*;
+mod disclosure;
+pub use disclosure::*;
+mod navigation;
+pub use navigation::*;
+mod numbers;
+pub use numbers::*;
+mod sliders;
+pub use sliders::*;
+mod floating;
+pub use floating::*;
+mod combobox;
+pub use combobox::*;

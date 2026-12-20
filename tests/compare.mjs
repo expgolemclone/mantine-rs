@@ -23,12 +23,12 @@ async function compare() {
   const errors = [];
   let compared = 0;
   function measureBoth() {
-    const expected = react.querySelectorAll('*');
-    const actual = rust.querySelectorAll('*');
+    const expected = react.querySelectorAll('*:not(style)');
+    const actual = rust.querySelectorAll('*:not(style)');
     if (expected.length !== actual.length) errors.push(`Elements: ${expected.length} vs ${actual.length}`);
     for (const [i, example] of Array.from(react.children).entries()) {
-      const counterparts = rust.children[i]?.querySelectorAll('*') ?? [];
-      for (const [j, elem] of Array.from(example.querySelectorAll('*')).entries()) {
+      const counterparts = rust.children[i]?.querySelectorAll('*:not(style)') ?? [];
+      for (const [j, elem] of Array.from(example.querySelectorAll('*:not(style)')).entries()) {
         if (!counterparts[j]) { errors.push(`Case ${i + 1}: missing ${elem.tagName}`); continue; }
         const a = measure(elem);
         const b = measure(counterparts[j]);
@@ -56,6 +56,58 @@ async function compare() {
   }
   await tick();
   measureBoth();
+  const key = (el, key) => el.dispatchEvent(new KeyboardEvent('keydown', {
+    key, code: key, bubbles: true, cancelable: true,
+  }));
+  const expect = (condition, message) => { if (!condition) errors.push('Rust: ' + message); };
+  const find = selector => rust.querySelector(selector);
+  const choice = find('.mantine-Select-input');
+  choice.click();
+  await tick();
+  expect(choice.ariaExpanded === 'true' && find('[role=listbox]')?.getBoundingClientRect().height > 0, 'open Select');
+  key(choice, 'ArrowDown');
+  await tick();
+  key(choice, 'Enter');
+  await tick();
+  expect(choice.value === 'A' && choice.ariaExpanded === 'false', 'select option with keyboard');
+  choice.click();
+  await tick();
+  choice.click();
+  await tick();
+  expect(choice.ariaExpanded === 'false', 'second click closes Select');
+  const tags = find('.mantine-TagsInput-inputField');
+  tags.focus();
+  tags.value = 'red,green,red,blue';
+  tags.dispatchEvent(new Event('input', {bubbles:true}));
+  await tick();
+  key(tags, 'Enter');
+  await tick();
+  expect(rust.querySelectorAll('.mantine-TagsInput-root .mantine-Pill-root').length === 3, 'split tags and drop duplicates');
+  key(tags, 'Backspace');
+  await tick();
+  expect(rust.querySelectorAll('.mantine-TagsInput-root .mantine-Pill-root').length === 2, 'remove last tag');
+  tags.blur();
+  key(find('[role=tab]'), 'ArrowRight');
+  await tick();
+  expect(find('[role=tab][aria-selected=true]')?.textContent === 'Two', 'switch tab');
+  const number = find('[role=spinbutton]');
+  key(number, 'ArrowUp');
+  key(find('.mantine-Slider-thumb'), 'End');
+  key(find('.mantine-RangeSlider-thumb'), 'ArrowRight');
+  key(find('.mantine-AngleSlider-thumb'), 'ArrowLeft');
+  find('[data-accordion-control]').click();
+  find('.mantine-Switch-input').click();
+  find('.mantine-SegmentedControl-control:last-child input').click();
+  find('.mantine-Pagination-root [aria-label="Next page"]').click();
+  await tick();
+  expect(number.value === '43', 'increment number');
+  expect(find('.mantine-Slider-thumb').ariaValueNow === '100', 'slider end');
+  expect(find('.mantine-RangeSlider-thumb').ariaValueNow === '11', 'range slider increment');
+  expect(find('.mantine-AngleSlider-thumb').ariaValueNow === '44', 'angle decrement');
+  expect(find('[data-accordion-control]').ariaExpanded === 'false' && find('.mantine-Accordion-panel').inert, 'collapse accordion');
+  expect(!find('.mantine-Switch-input').checked && find('.mantine-Switch-trackLabel').textContent === '0', 'toggle switch');
+  expect(find('.mantine-SegmentedControl-label[data-active]')?.textContent === 'C', 'segment selection');
+  expect(find('.mantine-Pagination-control[aria-current]')?.textContent === '4', 'page navigation');
   rust.querySelector('button[aria-label="Open"]').click();
   await tick();
   const dialog = document.querySelector('dialog:modal');

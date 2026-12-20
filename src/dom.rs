@@ -1,0 +1,214 @@
+use leptos::prelude::*;
+use wasm_bindgen::{JsCast, closure::Closure};
+use web_sys::{Element, ResizeObserver};
+
+struct Observation {
+    observer: ResizeObserver,
+    _handler: Closure<dyn FnMut()>,
+}
+
+impl Drop for Observation {
+    fn drop(&mut self) {
+        self.observer.disconnect();
+    }
+}
+
+/// The owning effect disposes the observer and JS callback on rerun or unmount.
+pub(crate) fn observe(elements: &[&Element], measure: impl FnMut() + 'static) {
+    let handler = Closure::wrap(Box::new(measure) as Box<dyn FnMut()>);
+    let observer = ResizeObserver::new(handler.as_ref().unchecked_ref()).unwrap();
+    for el in elements {
+        observer.observe(el);
+    }
+    StoredValue::new_local(Observation {
+        observer,
+        _handler: handler,
+    });
+}
+
+pub(crate) fn focus(el: &Element) {
+    if let Some(el) = el.dyn_ref::<web_sys::HtmlElement>() {
+        let _ = el.focus();
+    }
+}
+
+pub(crate) fn navigate(
+    event: &web_sys::KeyboardEvent,
+    container: &str,
+    item: &str,
+    vertical: bool,
+    wrap: bool,
+    activate: bool,
+) {
+    if event.alt_key() || event.ctrl_key() || event.meta_key() || event.is_composing() {
+        return;
+    }
+    let Some(elem) = event.target().and_then(|t| t.dyn_into::<Element>().ok()) else {
+        return;
+    };
+    let Ok(Some(root)) = elem.closest(container) else {
+        return;
+    };
+    let Ok(Some(current)) = elem.closest(item) else {
+        return;
+    };
+    let rtl = window()
+        .get_computed_style(&root)
+        .ok()
+        .flatten()
+        .is_some_and(|css| css.get_property_value("direction").as_deref() == Ok("rtl"));
+    let key = event.key();
+    let delta = match key.as_str() {
+        "ArrowDown" if vertical => 1,
+        "ArrowUp" if vertical => -1,
+        "ArrowLeft" if !vertical => {
+            if rtl {
+                1
+            } else {
+                -1
+            }
+        }
+        "ArrowRight" if !vertical => {
+            if rtl {
+                -1
+            } else {
+                1
+            }
+        }
+        "Home" | "End" => 0,
+        _ => return,
+    };
+    let items = root.query_selector_all(item).unwrap();
+    let items = (0..items.length())
+        .filter_map(|i| items.item(i)?.dyn_into::<web_sys::HtmlElement>().ok())
+        .filter(|el| {
+            el.closest(container).ok().flatten().as_ref() == Some(&root)
+                && !el
+                    .matches(":disabled,[aria-disabled=true],[hidden]")
+                    .unwrap_or(false)
+        })
+        .collect::<Vec<_>>();
+    let Some(index) = items
+        .iter()
+        .position(|el| el.as_ref() as &Element == &current)
+    else {
+        return;
+    };
+    let len = items.len() as i32;
+    let i = match key.as_str() {
+        "Home" => 0,
+        "End" => len - 1,
+        _ if wrap => (index as i32 + delta).rem_euclid(len),
+        _ => (index as i32 + delta).clamp(0, len - 1),
+    };
+    event.prevent_default();
+    event.stop_propagation();
+    let next = &items[i as usize];
+    focus(next);
+    if activate && index != i as usize {
+        next.click();
+    }
+}
+
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Point {
+    pub x: f64,
+    pub y: f64,
+    pub dx: f64,
+    pub dy: f64,
+    pub rtl: bool,
+    pub start: bool,
+}
+impl Point {
+    pub fn ratio(self, vertical: bool) -> f64 {
+        if vertical {
+            1. - self.y
+        } else if self.rtl {
+            1. - self.x
+        } else {
+            self.x
+        }
+    }
+    pub fn angle(self) -> f64 {
+        (self.dy.atan2(self.dx).to_degrees() + 90.).rem_euclid(360.)
+    }
+}
+pub(crate) fn rtl(el: &Element) -> bool {
+    window()
+        .get_computed_style(el)
+        .ok()
+        .flatten()
+        .is_some_and(|css| css.get_property_value("direction").as_deref() == Ok("rtl"))
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct Drag {
+    pub node: NodeRef<leptos::html::Div>,
+    pub active: RwSignal<Option<i32>>,
+    disabled: Signal<bool>,
+    update: Callback<Point>,
+    finish: Option<Callback<()>>,
+}
+impl Drag {
+    pub fn new(
+        disabled: Signal<bool>,
+        update: impl Fn(Point) + Send + Sync + 'static,
+        finish: Option<Callback<()>>,
+    ) -> Self {
+        Self {
+            node: NodeRef::new(),
+            active: RwSignal::new(None),
+            disabled,
+            update: Callback::new(update),
+            finish,
+        }
+    }
+    pub fn point(self, e: &web_sys::PointerEvent, start: bool) -> Option<Point> {
+        let root = self.node.get_untracked()?;
+        let rect = root.get_bounding_client_rect();
+        if rect.width() <= 0. || rect.height() <= 0. {
+            return None;
+        }
+        let dx = f64::from(e.client_x()) - rect.left();
+        let dy = f64::from(e.client_y()) - rect.top();
+        Some(Point {
+            x: (dx / rect.width()).clamp(0., 1.),
+            y: (dy / rect.height()).clamp(0., 1.),
+            dx: dx - rect.width() / 2.,
+            dy: dy - rect.height() / 2.,
+            rtl: rtl(&root),
+            start,
+        })
+    }
+    pub fn down(self, e: web_sys::PointerEvent) {
+        if self.disabled.get_untracked() || e.button() != 0 || !e.is_primary() {
+            return;
+        }
+        if let Some(el) = self.node.get_untracked()
+            && let Some(pt) = self.point(&e, true)
+        {
+            e.prevent_default();
+            let _ = el.set_pointer_capture(e.pointer_id());
+            self.active.set(Some(e.pointer_id()));
+            self.update.run(pt);
+        }
+    }
+    pub fn moved(self, e: web_sys::PointerEvent, hover: bool) {
+        if self.disabled.get_untracked() {
+            return;
+        }
+        if (hover || self.active.get_untracked() == Some(e.pointer_id()))
+            && let Some(pt) = self.point(&e, false)
+        {
+            self.update.run(pt);
+        }
+    }
+    pub fn end(self, e: web_sys::PointerEvent) {
+        if self.active.get_untracked() == Some(e.pointer_id()) {
+            self.active.set(None);
+            if let Some(f) = self.finish {
+                f.run(());
+            }
+        }
+    }
+}
