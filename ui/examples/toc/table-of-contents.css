@@ -17,7 +17,7 @@
 .table-of-contents-link-active {
   font-weight: 500;
   border-left-color: light-dark(var(--mantine-color-blue-6), var(--mantine-color-blue-4));
-  color: light-dark(var(--mantine-color-blue-6), var(--mantine-color-blue-4));
+  color: light-dark(var(--mantine-color-blue-9), var(--mantine-color-blue-3));
 
   &,
   &:hover {

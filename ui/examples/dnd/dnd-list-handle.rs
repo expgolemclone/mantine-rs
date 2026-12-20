@@ -32,7 +32,10 @@ pub fn DndListHandle() -> impl IntoView {
                                 .class("root", "dnd-list-handle-symbol")>{symbol}</Text>
                             <div>
                                 <Text>{name}</Text>
-                                <Text color="dimmed" size="sm">
+                                <Text
+                                    color="light-dark(var(--mantine-color-gray-7), var(--mantine-color-dark-1))"
+                                    size="sm"
+                                >
                                     "Position: "
                                     {number}
                                     " • Mass: "

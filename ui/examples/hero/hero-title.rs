@@ -16,13 +16,13 @@ pub fn HeroTitle() -> impl IntoView {
                         gradient="linear-gradient(45deg,var(--mantine-color-blue-6),var(--mantine-color-cyan-6))"
                     >
                         "fully featured"
-                    </Text>" Rust components library"
+                    </Text>" Rust component library for Leptos"
                 </h1>
                 <Text
                     styles=Styles::default().class("root", "hero-title-description")
                     color="dimmed"
                 >
-                    "Build fully functional accessible web applications faster than ever – Mantine includes more than 120 customizable components for Leptos to cover you in any situation"
+                    "Build accessible web apps with Mantine and Leptos. Choose from ready-made inputs, menus, tables and layouts, then customize them with your own theme."
                 </Text>
                 <Group styles=Styles::default().class("root", "hero-title-controls")>
                     <Button

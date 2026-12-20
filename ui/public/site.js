@@ -216,7 +216,7 @@ for (const card of document.querySelectorAll(".ui-canvas")) {
     if (b.dataset.file !== undefined) selectFile(card, b.dataset.file);
     if (b.classList.contains("ui-mobile")) mobilePreview(card, b);
     if (b.hasAttribute("data-copy")) {
-      const element = card.querySelector("pre:not([hidden]) code");
+      const element = card.querySelector(".ui-code pre:not([hidden]) code");
       try {
         await navigator.clipboard.writeText(element.textContent);
         b.toggleAttribute("data-copied", true);

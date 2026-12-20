@@ -18,14 +18,14 @@ pub fn HeroContentLeft() -> impl IntoView {
                     .class(
                         "root",
                         "hero-content-left-title",
-                    )>"A fully featured Rust components library"</Title>
+                    )>"A fully featured Rust component library"</Title>
                 <Text
                     styles=Styles::default()
                         .class("root", "hero-content-left-description")
                         .style("root", "margin-top:var(--mantine-spacing-xl)")
                     size="xl"
                 >
-                    "Build fully functional accessible web applications faster than ever – Mantine includes more than 120 customizable components for Leptos to cover you in any situation"
+                    "Build accessible web apps with Mantine and Leptos. Choose from ready-made inputs, menus, tables and layouts, then customize them with your own theme."
                 </Text>
                 <Button
                     size="xl"

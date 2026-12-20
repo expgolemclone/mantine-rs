@@ -32,7 +32,7 @@ pub fn FaqWithBg() -> impl IntoView {
                     disable_chevron_rotation=true
                     styles=Styles::default()
                         .class("item", "faq-with-bg-item")
-                        .style("label", "color:var(--mantine-color-black)")
+                        .style("control", "color:var(--mantine-color-black)")
                         .style("item", "border:0")
                 >
                     {questions

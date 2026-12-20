@@ -19,9 +19,15 @@ pub fn StatsGridIcons() -> impl IntoView {
                     .into_iter()
                     .map(|(title, value, diff)| {
                         let (arrow, color) = if diff > 0 {
-                            (tb::TbArrowUpRightOutline, "teal")
+                            (
+                                tb::TbArrowUpRightOutline,
+                                "light-dark(var(--mantine-color-teal-9), var(--mantine-color-teal-text))",
+                            )
                         } else {
-                            (tb::TbArrowDownRightOutline, "red")
+                            (
+                                tb::TbArrowDownRightOutline,
+                                "light-dark(var(--mantine-color-red-9), var(--mantine-color-red-text))",
+                            )
                         };
                         view! {
                             <Paper with_border=true padding="md" radius="md">
@@ -46,9 +52,7 @@ pub fn StatsGridIcons() -> impl IntoView {
                                             icon=arrow
                                             width="28"
                                             height="28"
-                                            style=format!(
-                                                "stroke-width:1.5;color:var(--mantine-color-{color}-6)",
-                                            )
+                                            style=format!("stroke-width:1.5;color:{color}")
                                         />
                                     </ThemeIcon>
                                 </Group>

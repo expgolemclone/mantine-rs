@@ -178,7 +178,7 @@ fn home(groups: &[Group], count: usize) -> Markup {
             div class="ui-container" {
                 div class="ui-intro" {
                     div class="ui-eyebrow" { (icon(TbBrandRustOutline.data)) "Mantine UI for Rust" }
-                    h1 id="hero-title" { span { (count) " responsive components" } br; "built with Mantine" }
+                    h1 id="hero-title" { span { (count) " components for Leptos" } br; "built with Mantine" }
                     p { "Build your next Leptos app with ready-to-use components. Try them in your browser, then copy the Rust code and CSS into your project." }
                     div class="ui-actions" {
                         a href="./#main" class="ui-action ui-main-action" { "Browse components" (icon(TbArrowDownOutline.data)) }

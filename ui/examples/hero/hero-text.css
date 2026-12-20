@@ -17,15 +17,13 @@
 .hero-text-dots {
   position: absolute;
   color: light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-5));
+  width: 185px;
+  height: 185px;
+  background: radial-gradient(circle at 2.5px 2.5px, currentColor 2.5px, transparent 2.6px) 0 0 / 20px 20px;
 
   @media (max-width: 48em) {
     display: none;
   }
-}
-
-.hero-text-dots-left {
-  left: 0;
-  top: 0;
 }
 
 .hero-text-title {
@@ -80,10 +78,4 @@
       margin-left: 0;
     }
   }
-}
-
-.hero-text-dots {
-  width: 185px;
-  height: 185px;
-  background: radial-gradient(circle at 2.5px 2.5px, currentColor 2.5px, transparent 2.6px) 0 0 / 20px 20px;
 }

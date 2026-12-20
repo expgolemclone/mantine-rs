@@ -20,7 +20,7 @@ pub fn HeroImageRight() -> impl IntoView {
                                 gradient="linear-gradient(45deg,var(--mantine-color-pink-6),var(--mantine-color-yellow-6))"
                             >
                                 "fully featured"
-                            </Text>" Rust components library"
+                            </Text>" Rust component library"
                         </Title>
                         <Text styles=Styles::default()
                             .class("root", "hero-image-right-description")
@@ -28,7 +28,7 @@ pub fn HeroImageRight() -> impl IntoView {
                                 "root",
                                 "margin-top:30px",
                             )>
-                            "Build fully functional accessible web applications faster than ever – Mantine includes more than 120 customizable components for Leptos to cover you in any situation"
+                            "Build accessible web apps with Mantine and Leptos. Choose from ready-made inputs, menus, tables and layouts, then customize them with your own theme."
                         </Text>
                         <Button
                             size="xl"

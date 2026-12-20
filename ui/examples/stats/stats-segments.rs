@@ -6,9 +6,9 @@ use mantine::*;
 #[component]
 pub fn StatsSegments() -> impl IntoView {
     let devices = [
-        ("Mobile", "204,001", 59.0, "#47d6ab"),
-        ("Desktop", "121,017", 35.0, "#03141a"),
-        ("Tablet", "31,118", 6.0, "#4fcdf7"),
+        ("Mobile", "204,001", 59.0, "light-dark(#087f5b, #47d6ab)"),
+        ("Desktop", "121,017", 35.0, "light-dark(#03141a, #dce5e8)"),
+        ("Tablet", "31,118", 6.0, "light-dark(#0b7285, #4fcdf7)"),
     ];
     view! {
         <Paper with_border=true padding="md" radius="md">
@@ -18,7 +18,7 @@ pub fn StatsSegments() -> impl IntoView {
                         "345,765"
                     </Text>
                     <Text
-                        color="teal"
+                        color="light-dark(var(--mantine-color-teal-9), var(--mantine-color-teal-text))"
                         styles=Styles::default().class("root", "stats-segments-diff")
                         size="sm"
                         weight="700"

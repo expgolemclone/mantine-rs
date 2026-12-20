@@ -26,27 +26,6 @@
   margin-top: -12px;
 }
 
-.get-in-touch-field-input {
-  flex: 1;
-
-  & + & {
-    margin-left: var(--mantine-spacing-md);
-
-    @media (max-width: 48em) {
-      margin-left: 0;
-      margin-top: var(--mantine-spacing-md);
-    }
-  }
-}
-
-.get-in-touch-fields-group {
-  display: flex;
-
-  @media (max-width: 48em) {
-    flex-direction: column;
-  }
-}
-
 .get-in-touch-contacts {
   box-sizing: border-box;
   position: relative;

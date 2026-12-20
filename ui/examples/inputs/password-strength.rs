@@ -69,7 +69,9 @@ pub fn PasswordStrength() -> impl IntoView {
                     };
                     view! {
                         <Text
-                            color=color
+                            color=format!(
+                                "light-dark(var(--mantine-color-{color}-9), var(--mantine-color-{color}-text))",
+                            )
                             size="sm"
                             styles=Styles::default().style("root", "margin-top:5px")
                         >

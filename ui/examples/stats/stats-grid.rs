@@ -52,7 +52,9 @@ pub fn StatsGrid() -> impl IntoView {
                                     <Text styles=Styles::default()
                                         .class("root", "stats-grid-value")>{value}</Text>
                                     <Text
-                                        color=color
+                                        color=format!(
+                                            "light-dark(var(--mantine-color-{color}-9), var(--mantine-color-{color}-text))",
+                                        )
                                         size="sm"
                                         weight="500"
                                         styles=Styles::default().class("root", "stats-grid-diff")

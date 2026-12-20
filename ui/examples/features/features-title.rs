@@ -32,10 +32,10 @@ pub fn FeaturesTitle() -> impl IntoView {
             <div class="features-title-grid">
                 <div>
                     <Title styles=Styles::default().class("root", "features-title-title") order=2>
-                        "A fully featured Rust components library for your next project"
+                        "A fully featured Rust component library for your next project"
                     </Title>
                     <Text color="dimmed">
-                        "Build fully functional accessible web applications faster than ever – Mantine includes more than 120 customizable components for Leptos to cover you in any situation"
+                        "Build accessible web apps with Mantine and Leptos. Choose from ready-made inputs, menus, tables and layouts, then customize them with your own theme."
                     </Text>
                     <Button
                         size="lg"

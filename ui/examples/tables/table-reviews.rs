@@ -57,10 +57,18 @@ pub fn TableReviews() -> impl IntoView {
                                     <TableTd>{count}</TableTd>
                                     <TableTd>
                                         <Group justify="space-between">
-                                            <Text size="xs" color="teal" weight="700">
+                                            <Text
+                                                size="xs"
+                                                color="light-dark(var(--mantine-color-teal-9), var(--mantine-color-teal-text))"
+                                                weight="700"
+                                            >
                                                 {format!("{positive:.0}%")}
                                             </Text>
-                                            <Text size="xs" color="red" weight="700">
+                                            <Text
+                                                size="xs"
+                                                color="light-dark(var(--mantine-color-red-9), var(--mantine-color-red-text))"
+                                                weight="700"
+                                            >
                                                 {format!("{negative:.0}%")}
                                             </Text>
                                         </Group>

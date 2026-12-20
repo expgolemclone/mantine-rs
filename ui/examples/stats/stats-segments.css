@@ -1,4 +1,5 @@
 .stats-segments-devices .mantine-Progress-label {
+  color: var(--mantine-color-body);
   font-family: Outfit, var(--mantine-font-family);
   line-height: 1;
   font-size: var(--mantine-font-size-sm);

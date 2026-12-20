@@ -1,7 +1,7 @@
 .server-error-root {
   padding-top: 80px;
   padding-bottom: 120px;
-  background-color: var(--mantine-color-blue-filled);
+  background-color: var(--mantine-color-blue-8);
 }
 
 .server-error-label {
@@ -10,7 +10,7 @@
   font-size: 220px;
   line-height: 1;
   margin-bottom: calc(var(--mantine-spacing-xl) * 1.5);
-  color: var(--mantine-color-blue-3);
+  color: var(--mantine-color-blue-2);
 
   @media (max-width: 48em) {
     font-size: 120px;
@@ -34,5 +34,5 @@
   margin: auto;
   margin-top: var(--mantine-spacing-xl);
   margin-bottom: calc(var(--mantine-spacing-xl) * 1.5);
-  color: var(--mantine-color-blue-1);
+  color: var(--mantine-color-blue-0);
 }

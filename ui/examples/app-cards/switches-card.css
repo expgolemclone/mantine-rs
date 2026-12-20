@@ -14,6 +14,10 @@
   & * {
     cursor: pointer;
   }
+
+  & input:not(:checked) + .mantine-Switch-track {
+    color: light-dark(var(--mantine-color-gray-7), var(--mantine-color-dark-0));
+  }
 }
 
 .switches-card-title {

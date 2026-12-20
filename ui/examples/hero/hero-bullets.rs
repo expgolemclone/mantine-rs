@@ -15,14 +15,14 @@ pub fn HeroBullets() -> impl IntoView {
                             "hero-bullets-title",
                         )>
                         "A "<span class="hero-bullets-highlight">"modern"</span>" Rust "<br />
-                        "components library"
+                        "component library"
                     </Title>
                     <Text
                         color="dimmed"
                         styles=Styles::default()
                             .style("root", "margin-top:var(--mantine-spacing-md)")
                     >
-                        "Build fully functional accessible web applications faster than ever – Mantine includes more than 120 customizable components for Leptos to cover you in any situation"
+                        "Build accessible web apps with Mantine and Leptos. Choose from ready-made inputs, menus, tables and layouts, then customize them with your own theme."
                     </Text>
                     <div style="margin-top:30px">
                         <List
