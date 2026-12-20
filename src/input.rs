@@ -81,6 +81,24 @@ impl Default for Field {
     }
 }
 
+pub(crate) enum RightSection {
+    Static(Option<AnyView>),
+    Dynamic(Signal<bool>, ViewFn),
+}
+impl From<Option<AnyView>> for RightSection {
+    fn from(view: Option<AnyView>) -> Self {
+        Self::Static(view)
+    }
+}
+impl RightSection {
+    pub(crate) fn when(
+        visible: impl Fn() -> bool + Send + Sync + 'static,
+        render: impl Into<ViewFn>,
+    ) -> Self {
+        Self::Dynamic(Signal::derive(visible), render.into())
+    }
+}
+
 impl Field {
     pub fn class(&self, part: &str, base: &str) -> String {
         let wrapper = matches!(
@@ -187,7 +205,7 @@ impl Field {
         &self,
         content: AnyView,
         left: Option<AnyView>,
-        right: Option<AnyView>,
+        right: impl Into<RightSection>,
         multiline: bool,
         pointer: bool,
     ) -> AnyView {
@@ -222,8 +240,17 @@ impl Field {
             set(&mut vars, "--input-right-section-pointer-events", "none");
         }
         let left_on = flag(left.is_some());
-        let right_on = flag(right.is_some());
-        let wrap = |pos: &'static str, child: AnyView| view! {<div class=self.class("section",css::SECTION) style=self.styles.css("section","") data-position=pos>{child}</div>};
+        let class = self.class("section", css::SECTION);
+        let style = self.styles.css("section", "");
+        let wrap = move |pos: &'static str, child: AnyView| view! {<div class=class.clone() style=style.clone() data-position=pos>{child}</div>};
+        let left = left.map(|v| wrap("left", v));
+        let (right_on, right): (Signal<bool>, AnyView) = match right.into() {
+            RightSection::Static(v) => (v.is_some().into(), v.map(|v| wrap("right", v)).into_any()),
+            RightSection::Dynamic(visible, render) => (
+                visible,
+                (move || visible.get().then(|| wrap("right", render.run()))).into_any(),
+            ),
+        };
         self.label_wrap(view!{
             <div class=self.class("wrapper",css::WRAPPER) id=format!("{}-wrapper",self.id) data-variant=self.variant.clone() data-size=self.size.clone()
                 style=self.styles.css("wrapper",&vars)
@@ -231,10 +258,8 @@ impl Field {
                 data-multiline=flag(multiline) data-pointer=flag(pointer)
                 data-disabled=move||flag(disabled.get()) data-error=move||flag(!error.with(String::is_empty))
                 data-success=move||flag(error.with(String::is_empty)&&!success.with(String::is_empty))
-                data-with-left-section=left_on data-with-right-section=right_on>
-                {left.map(|v|wrap("left",v))}
-                {content}
-                {right.map(|v|wrap("right",v))}
+                data-with-left-section=left_on data-with-right-section=move||flag(right_on.get())>
+                {left}{content}{right}
             </div>
         }.into_any())
     }
@@ -392,7 +417,7 @@ impl InputControl {
         let eye_bounds = "M0 0h256v256H0z";
         let eye = "M128 56c-80 0-112 72-112 72s32 72 112 72 112-72 112-72-32-72-112-72z";
         let end = if password {
-            Some(view!{
+            RightSection::Static(Some(view!{
                 <ActionIcon variant="subtle" color="gray" disabled=disabled
                     styles=Styles::default().class("root",password::VISIBILITY_TOGGLE)
                     attr:tabindex="-1" attr:aria-pressed=move||visible.get().to_string()
@@ -407,16 +432,20 @@ impl InputControl {
                         {move||visible.get().then(||view!{<path d="M32 32L224 224"/>})}
                     </svg>
                 </ActionIcon>
-            }.into_any())
+            }.into_any()))
         } else if !clear_label.is_empty() {
-            Some((move||(!value.with(String::is_empty)&&!readonly.get()&&!disabled.get()).then(||view!{
-                <CloseButton attr:aria-label=clear_label.clone() on:mousedown=move|e|e.prevent_default() on:click=move|_|{
-                    change(String::new());
-                    if let Some(input)=node_ref.get_untracked(){let _=input.focus();}
-                }/>
-            })).into_any())
+            RightSection::when(
+                move || !value.with(String::is_empty) && !readonly.get() && !disabled.get(),
+                move || {
+                    view! {
+                        <InputClearButton aria_label=clear_label.clone() on_clear=Callback::new(move|_|{
+                            change(String::new());if let Some(input)=node_ref.get_untracked(){let _=input.focus();}
+                        })/>
+                    }
+                },
+            )
         } else {
-            right.map(ViewFnOnce::run)
+            RightSection::Static(right.map(ViewFnOnce::run))
         };
         field.wrap(control, left.map(ViewFnOnce::run), end, false, false)
     }

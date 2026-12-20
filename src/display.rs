@@ -572,6 +572,7 @@ pub fn Notification(
     #[prop(optional, into)] icon: Option<ViewFnOnce>,
     #[prop(optional)] loading: bool,
     #[prop(optional)] with_border: bool,
+    #[prop(default = true)] with_close_button: bool,
     #[prop(optional)] on_close: Option<Callback<()>>,
     #[prop(optional)] styles: Styles,
     children: Children,
@@ -590,7 +591,7 @@ pub fn Notification(
             {opt(title).map(|v|view!{<div class=css::TITLE>{v}</div>})}
             <div class=css::DESCRIPTION data-with-title=with_title>{children()}</div>
         </div>
-        {on_close.map(|f|view!{<CloseButton styles=Styles::default().class("root",css::CLOSE_BUTTON)
+        {on_close.filter(|_|with_close_button).map(|f|view!{<CloseButton styles=Styles::default().class("root",css::CLOSE_BUTTON)
             attr:aria-label="Close" on:click=move|_|f.run(())/>})}
     </div>}
 }

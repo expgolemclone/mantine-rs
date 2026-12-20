@@ -109,6 +109,19 @@ impl Track {
         } else {
             rect.width()
         };
+        // getBoundingClientRect includes transforms on ancestors (e.g. an opening dialog).
+        // Snap distances are local CSS pixels, not the scaled, visible screen distance.
+        let layout = if self.vertical {
+            viewport.client_height()
+        } else {
+            viewport.client_width()
+        } as f64;
+        let scale = if layout > 0. && size > 0. && (size - layout).abs() > 0.5 {
+            size / layout
+        } else {
+            1.
+        };
+        let size = size / scale;
         let children = container.children();
         let rtl = !self.vertical && dom::rtl(container);
         let mut starts = Vec::new();
@@ -123,6 +136,7 @@ impl Track {
             } else {
                 (r.left() - track.left(), r.width())
             };
+            let (x, len) = (x / scale, len / scale);
             let pad = if container
                 .closest("[data-include-gap-in-size]")
                 .ok()
@@ -193,6 +207,7 @@ pub fn Carousel(
     #[prop(default = true)] with_controls: bool,
     #[prop(optional)] with_indicators: bool,
     #[prop(default = true)] with_keyboard_events: bool,
+    #[prop(default = true)] with_live_region: bool,
     #[prop(default = true)] draggable: bool,
     #[prop(optional)] looping: bool,
     #[prop(default = 26.)] control_size: f64,
@@ -411,9 +426,9 @@ pub fn Carousel(
     };
     view! {<div id=id role="region" aria-roledescription="carousel" aria-label=opt(aria_label) data-orientation=orientation
         data-include-gap-in-size=flag(include_gap_in_size) class=styles.classes("root",css::ROOT) style=styles.css("root",&vars) on:keydown=key>
-        <VisuallyHidden attr:role="status" attr:aria-live="polite" attr:aria-atomic="true">
+        {with_live_region.then(||view!{<VisuallyHidden attr:role="status" attr:aria-live="polite" attr:aria-atomic="true">
             {move||{let n=ctrl.snaps.with(Vec::len);(n>0).then(||format!("Slide {} of {n}",selected.get()+1))}}
-        </VisuallyHidden>
+        </VisuallyHidden>})}
         {controls}
         <div node_ref=viewport class=styles.classes("viewport",css::VIEWPORT) style=styles.css("viewport",touch) data-type=kind
             on:pointerdown=down on:pointermove=moved on:pointerup=end on:pointercancel=move|_|{drag.set(None);distance.set(0.);}>

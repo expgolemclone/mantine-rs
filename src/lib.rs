@@ -58,3 +58,31 @@ mod mentions;
 pub use mentions::*;
 mod tour;
 pub use tour::*;
+#[cfg(feature = "dropzone")]
+mod dropzone;
+#[cfg(feature = "dropzone")]
+pub use dropzone::*;
+#[cfg(feature = "nprogress")]
+mod nprogress;
+#[cfg(feature = "nprogress")]
+pub use nprogress::*;
+#[cfg(feature = "notifications")]
+mod notifications;
+#[cfg(feature = "notifications")]
+pub use notifications::*;
+#[cfg(feature = "modals")]
+mod modals;
+#[cfg(feature = "modals")]
+pub use modals::*;
+#[cfg(feature = "spotlight")]
+mod spotlight;
+#[cfg(feature = "spotlight")]
+pub use spotlight::*;
+#[cfg(feature = "emoji")]
+mod emoji;
+#[cfg(feature = "emoji")]
+pub use emoji::*;
+#[cfg(feature = "lightbox")]
+mod lightbox;
+#[cfg(feature = "lightbox")]
+pub use lightbox::*;

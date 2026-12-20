@@ -23,6 +23,33 @@ fn Examples() -> impl IntoView {
         ColorScheme::Light
     };
     let drawer = RwSignal::new(false);
+    let gallery = create_lightbox();
+    let picture = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==";
+    let emojis = || {
+        EmojiData::default().group(
+            "nature",
+            "Nature",
+            vec![
+                Emoji {
+                    keywords: vec!["feline".into()],
+                    ..Emoji::new("cat", "Cat", "🐈")
+                },
+                Emoji {
+                    keywords: vec!["hound".into()],
+                    ..Emoji::new("dog", "Dog", "🐕")
+                },
+            ],
+        )
+    };
+    let palette = create_spotlight();
+    let command = RwSignal::new("");
+    let manager = ModalsStore::default();
+    let decision = RwSignal::new("idle");
+    let confirm = Callback::new(move |_| decision.set("yes"));
+    let cancel = Callback::new(move |_| decision.set("no"));
+    let notices = create_notifications_store();
+    let drop_text = RwSignal::new(String::new());
+    let progress = create_nprogress();
     let guided = RwSignal::new(false);
     let dialogs = use_modals_stack();
     let folders = || {
@@ -137,8 +164,41 @@ fn Examples() -> impl IntoView {
                 <div><EmptyState title="Empty" description="Note" indicator=||"!"><EmptyStateActions>"Actions"</EmptyStateActions></EmptyState></div>
                 <div><InputLabel required=true size="md">"Subject"</InputLabel><InputDescription>"Note"</InputDescription><InputError size="sm">"Oops"</InputError><InputSuccess>"Great"</InputSuccess><InputPlaceholder>"Hint"</InputPlaceholder><InputClearButton/></div>
                 <div><Toolbar><ToolbarToggleGroup><ToolbarToggleItem value="a">"A"</ToolbarToggleItem><ToolbarToggleItem value="b">"B"</ToolbarToggleItem></ToolbarToggleGroup></Toolbar></div>
+                <div><NavigationProgress store=progress within_portal=false initial_progress=30.0 step_interval=150/><button id="start-progress" on:click=move|_|progress.start()>"Start progress"</button><button id="end-progress" on:click=move|_|progress.complete()>"Complete"</button></div>
+                <div><Dropzone accept="image/png" max_size=3.0 on_drop_any=Callback::new(move|files:DroppedFiles|drop_text.set(format!("{}/{}",files.accepted.len(),files.rejected.len())))><DropzoneIdle>"Choose"</DropzoneIdle><DropzoneAccept>"Drop"</DropzoneAccept><DropzoneReject>"Reject"</DropzoneReject></Dropzone><span id="drops">{move||drop_text.get()}</span></div>
+                <div><Notifications within_portal=false store=notices limit=1 auto_close=0 transition_duration=0/></div>
+                <div><EmojiPicker data=emojis()/></div>
+                <div><EmojiPickerInput data=emojis() label="Emoji" placeholder="Pick" clearable=true/></div>
             </main>
             <aside id="actions">
+                <button id="gallery-open" on:click=move|_|gallery.open(vec![
+                    LightboxItem::image(picture,"First").caption("One"),
+                    LightboxItem::image(picture,"Second").caption("Two"),
+                    LightboxItem{media:LightboxMedia::Custom(Callback::new(move|_|view!{<input aria-label="Notes"/>}.into_any())),..Default::default()}
+                ],0)>"Open gallery"</button>
+                <LightboxProviderComponent store=gallery with_thumbnails=true with_zoom=true with_download=true transition_duration=0/>
+                <button id="open-search" on:click=move|_|palette.open()>"Search"</button>
+                <span id="command">{move||command.get()}</span>
+                <Spotlight store=palette actions=vec![
+                    SpotlightEntry{label:"Home".into(),description:"Find notes".into(),..Default::default()},
+                    SpotlightEntry{label:"Notes".into(),keywords:vec!["memo".into()],group:"Pages".into(),on_trigger:Some(Callback::new(move|_|command.set("notes"))),..Default::default()},
+                    SpotlightEntry{label:"Files".into(),group:"Pages".into(),..Default::default()}
+                ] highlight_query=true duration=0/>
+                <button id="queue-notices" on:click=move|_|{
+                    notices.show(NotificationData{id:"notice1".into(),message:"waiting".into(),..Default::default()});
+                    notices.show(NotificationData{id:"notice2".into(),message:"important".into(),priority:1,..Default::default()});
+                    notices.show(NotificationData{id:"notice1".into(),message:"duplicate".into(),priority:2,..Default::default()});
+                }>"Queue"</button>
+                <button id="edit-notice" on:click=move|_|notices.update("notice1",|n|n.message="updated".into())>"Update"</button>
+                <button id="short-notice" on:click=move|_|{
+                    notices.show(NotificationData{message:"timeout".into(),auto_close:Some(170),with_auto_close_progress:Some(true),..Default::default()});
+                }>"Short"</button>
+                <ModalsProvider store=manager>
+                    <button id="confirm-modal" on:click=move|_|{
+                        manager.open_confirm(ModalOptions::new("Remove",||"Proceed?"),ConfirmOptions{on_confirm:Some(confirm),on_cancel:Some(cancel),..Default::default()});
+                    }>"Show confirmation"</button>
+                    <span id="decision">{move||decision.get()}</span>
+                </ModalsProvider>
                 <button on:click=move|_|dialogs.open("parent")>"First modal"</button>
                 <ModalStack>
                     <ModalRoot opened=dialogs.opened("parent") stack_id="parent" on_close=dialogs.on_close("parent") duration=0>

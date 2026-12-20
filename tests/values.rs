@@ -141,3 +141,99 @@ fn mention_templates_with_one_field_and_overlapping_triggers() {
     assert_eq!(parsed.id_text(&sources), "🌿 @42! @7");
     assert_eq!(parsed.apply_change("🌿 @4! @7"), "🌿 ! <@7>");
 }
+
+#[cfg(feature = "dropzone")]
+#[test]
+fn file_filters_match_mime_classes_and_compound_extensions() {
+    use mantine::accepts_file;
+    assert!(accepts_file("image/*, .tar.gz", "SOURCES.TAR.GZ", ""));
+    assert!(accepts_file("image/*", "icon.png", "image/png"));
+    assert!(!accepts_file(
+        "image/*",
+        "icon.png.exe",
+        "application/octet-stream"
+    ));
+    assert!(!accepts_file("image/*", "icon.png", "image-extra/png"));
+}
+
+#[cfg(feature = "nprogress")]
+#[test]
+fn automatic_progress_slows_without_overshooting() {
+    use mantine::interval_progress_value as step;
+    assert_eq!(
+        [step(0.), step(21.), step(60.), step(99.), step(100.)],
+        [10., 25., 62., 100., 100.]
+    );
+}
+
+#[cfg(feature = "spotlight")]
+#[test]
+fn spotlight_keeps_group_order_and_prioritizes_labels() {
+    use mantine::{SpotlightEntry, default_spotlight_filter};
+    let entries = [
+        SpotlightEntry {
+            label: "A".into(),
+            keywords: vec!["write".into()],
+            ..Default::default()
+        },
+        SpotlightEntry {
+            label: "Write".into(),
+            group: "Tools".into(),
+            ..Default::default()
+        },
+        SpotlightEntry {
+            label: "Another".into(),
+            description: "writer".into(),
+            group: "Tools".into(),
+            ..Default::default()
+        },
+    ];
+    let results = default_spotlight_filter(" WrItE ", &entries);
+    assert_eq!(
+        results
+            .into_iter()
+            .map(|item| item.label)
+            .collect::<Vec<_>>(),
+        ["Write", "Another", "A"]
+    );
+}
+
+#[cfg(feature = "emoji")]
+#[test]
+fn emoji_adapters_normalize_tones_and_search_duplicate_categories() {
+    use mantine::{emoji_mart_adapter, emojibase_adapter, search_emojis};
+    use serde_json::json;
+    let mart = emoji_mart_adapter(&json!({
+        "emojis":{"wave":{"name":"Waving hand","keywords":["hello"],"skins":[{"native":"👋"},{"native":"👋🏻"},{"native":"👋🏼"},{"native":"👋🏽"},{"native":"👋🏾"},{"native":"👋🏿"}]}},
+        "categories":[{"id":"frequent","emojis":["wave"]},{"id":"people","emojis":["wave"]}]
+    }));
+    let found = search_emojis(&mart, "Hel");
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].toned(4).emoji, "👋🏾");
+    let base = emojibase_adapter(
+        &json!([{"hexcode":"A","label":"Dog","emoji":"🐕","group":3,"order":1},
+      {"hexcode":"B","label":"Cat","emoji":"🐈","group":3,"order":0}]),
+    );
+    assert_eq!(base.categories[0].emojis, ["B", "A"]);
+}
+
+#[cfg(feature = "lightbox")]
+#[test]
+fn gallery_clamps_replacements_and_only_wraps_when_looping() {
+    use leptos::prelude::*;
+    use mantine::{LightboxItem, create_lightbox};
+    Owner::new().with(|| {
+        let g = create_lightbox();
+        g.open(vec![LightboxItem::default(); 3], usize::MAX);
+        g.next();
+        assert_eq!(g.current_index.get_untracked(), 2);
+        g.looping.set(true);
+        g.next();
+        assert_eq!(g.current_index.get_untracked(), 0);
+        g.previous();
+        assert_eq!(g.current_index.get_untracked(), 2);
+        g.open(Vec::new(), 2);
+        g.previous();
+        assert_eq!(g.current_index.get_untracked(), 0);
+    });
+}

@@ -18,7 +18,8 @@ fn focusables(root: &Element) -> Vec<HtmlElement> {
     (0..nodes.length())
         .filter_map(|i| nodes.item(i)?.dyn_into::<HtmlElement>().ok())
         .filter(|e| {
-            e.offset_width() > 0
+            e.tab_index() >= 0
+                && e.offset_width() > 0
                 && e.offset_height() > 0
                 && e.closest("[inert],[hidden]").ok().flatten().is_none()
         })
@@ -111,48 +112,15 @@ pub fn OptionalPortal(
     }
 }
 
-#[component]
-pub fn Transition(
-    #[prop(into)] mounted: Signal<bool>,
-    #[prop(default = "fade")] transition: &'static str,
-    #[prop(default = 250)] duration: u32,
-    #[prop(optional)] exit_duration: Option<u32>,
-    #[prop(default="ease".into(),into)] timing_function: String,
-    #[prop(optional)] keep_mounted: bool,
-    #[prop(optional)] on_enter: Option<Callback<()>>,
-    #[prop(optional)] on_entered: Option<Callback<()>>,
-    #[prop(optional)] on_exit: Option<Callback<()>>,
-    #[prop(optional)] on_exited: Option<Callback<()>>,
-    #[prop(optional)] styles: Styles,
-    children: ChildrenFn,
-) -> impl IntoView {
+pub(crate) fn transition_state(
+    mounted: Signal<bool>,
+    duration: u32,
+    exit_duration: u32,
+    [on_enter, on_entered, on_exit, on_exited]: [Option<Callback<()>>; 4],
+) -> (RwSignal<bool>, RwSignal<bool>) {
     let present = RwSignal::new(mounted.get_untracked());
     let active = RwSignal::new(present.get_untracked());
     let reduced = use_theme().respect_reduced_motion;
-    let exit_duration = exit_duration.unwrap_or(duration);
-    let (from, origin) = match transition {
-        "scale" => ("scale(0)", "center"),
-        "scale-x" => ("scaleX(0)", "center"),
-        "scale-y" => ("scaleY(0)", "center"),
-        "fade-up" => ("translateY(30px)", "center"),
-        "fade-down" => ("translateY(-30px)", "center"),
-        "fade-left" => ("translateX(30px)", "center"),
-        "fade-right" => ("translateX(-30px)", "center"),
-        "slide-up" => ("translateY(100%)", "center"),
-        "slide-down" => ("translateY(-100%)", "center"),
-        "slide-left" => ("translateX(100%)", "center"),
-        "slide-right" => ("translateX(-100%)", "center"),
-        "pop" => ("scale(.9) translateY(10px)", "center"),
-        "pop-top-left" => ("scale(.9) translateY(10px)", "top left"),
-        "pop-top-right" => ("scale(.9) translateY(10px)", "top right"),
-        "pop-bottom-left" => ("scale(.9) translateY(-10px)", "bottom left"),
-        "pop-bottom-right" => ("scale(.9) translateY(-10px)", "bottom right"),
-        "rotate-left" => ("translateY(20px) rotate(-5deg)", "bottom"),
-        "rotate-right" => ("translateY(20px) rotate(5deg)", "bottom"),
-        "skew-up" => ("translateY(20px) skew(-10deg,-5deg)", "bottom"),
-        "skew-down" => ("translateY(-20px) skew(-10deg,-5deg)", "top"),
-        _ => ("none", "center"),
-    };
     Effect::new(move |prev: Option<bool>| {
         let show = mounted.get();
         if prev.is_none_or(|v| v == show) {
@@ -203,6 +171,54 @@ pub fn Transition(
         }
         show
     });
+    (present, active)
+}
+
+#[component]
+pub fn Transition(
+    #[prop(into)] mounted: Signal<bool>,
+    #[prop(default = "fade")] transition: &'static str,
+    #[prop(default = 250)] duration: u32,
+    #[prop(optional)] exit_duration: Option<u32>,
+    #[prop(default="ease".into(),into)] timing_function: String,
+    #[prop(optional)] keep_mounted: bool,
+    #[prop(optional)] on_enter: Option<Callback<()>>,
+    #[prop(optional)] on_entered: Option<Callback<()>>,
+    #[prop(optional)] on_exit: Option<Callback<()>>,
+    #[prop(optional)] on_exited: Option<Callback<()>>,
+    #[prop(optional)] styles: Styles,
+    children: ChildrenFn,
+) -> impl IntoView {
+    let exit_duration = exit_duration.unwrap_or(duration);
+    let (present, active) = transition_state(
+        mounted,
+        duration,
+        exit_duration,
+        [on_enter, on_entered, on_exit, on_exited],
+    );
+    let (from, origin) = match transition {
+        "scale" => ("scale(0)", "center"),
+        "scale-x" => ("scaleX(0)", "center"),
+        "scale-y" => ("scaleY(0)", "center"),
+        "fade-up" => ("translateY(30px)", "center"),
+        "fade-down" => ("translateY(-30px)", "center"),
+        "fade-left" => ("translateX(30px)", "center"),
+        "fade-right" => ("translateX(-30px)", "center"),
+        "slide-up" => ("translateY(100%)", "center"),
+        "slide-down" => ("translateY(-100%)", "center"),
+        "slide-left" => ("translateX(100%)", "center"),
+        "slide-right" => ("translateX(-100%)", "center"),
+        "pop" => ("scale(.9) translateY(10px)", "center"),
+        "pop-top-left" => ("scale(.9) translateY(10px)", "top left"),
+        "pop-top-right" => ("scale(.9) translateY(10px)", "top right"),
+        "pop-bottom-left" => ("scale(.9) translateY(-10px)", "bottom left"),
+        "pop-bottom-right" => ("scale(.9) translateY(-10px)", "bottom right"),
+        "rotate-left" => ("translateY(20px) rotate(-5deg)", "bottom"),
+        "rotate-right" => ("translateY(20px) rotate(5deg)", "bottom"),
+        "skew-up" => ("translateY(20px) skew(-10deg,-5deg)", "bottom"),
+        "skew-down" => ("translateY(-20px) skew(-10deg,-5deg)", "top"),
+        _ => ("none", "center"),
+    };
     let style=styles.css("root",&format!("transition-property:transform,opacity;transition-timing-function:{timing_function};transform-origin:{origin}"));
     move || {
         (present.get()||keep_mounted).then(||view!{

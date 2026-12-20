@@ -429,7 +429,17 @@ pub fn MantineProvider(
             StoredValue::new_local(listener);
         }
     });
-    view! { {(!css.is_empty()).then(||view!{<style>{css}</style>})} <Provider value=Arc::new(theme)>{children()}</Provider> }
+    view! { {(!css.is_empty()).then(||view!{<style>{css}</style>})} <Provider value=Arc::new(theme)>{
+        #[cfg(feature="nprogress")]
+        provide_context(crate::create_nprogress());
+        #[cfg(feature="notifications")]
+        provide_context(crate::create_notifications_store());
+        #[cfg(feature="spotlight")]
+        provide_context(crate::create_spotlight());
+        #[cfg(feature="lightbox")]
+        provide_context(crate::create_lightbox());
+        children()
+    }</Provider> }
 }
 
 #[derive(Clone, Copy)]

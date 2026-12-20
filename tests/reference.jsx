@@ -2,9 +2,14 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import * as M from '@mantine/core';
+import { EmojiPicker, EmojiPickerInput } from '@mantine/emoji';
+import { Notifications } from '@mantine/notifications';
+import { NavigationProgress } from '@mantine/nprogress';
+import { Dropzone } from '@mantine/dropzone';
 import { Carousel } from '@mantine/carousel';
 
 const folders = [{ value: 'branch', label: 'Animals', children: [{ value: 'leaf', label: 'Lynx' }, { value: 'second', label: 'Owl' }] }];
+const emojis={categories:[{id:"nature",label:"Nature",emojis:["cat","dog"]}],emojis:{cat:{id:"cat",emoji:"🐈",name:"Cat",keywords:["feline"]},dog:{id:"dog",emoji:"🐕",name:"Dog",keywords:["hound"]}}};
 const data = [
   { value: 'a', label: 'Folder', children: [{ value: 'b', label: 'First' }, { value: 'c', label: 'Second' }] },
   { value: 'd', label: 'Other' },
@@ -116,6 +121,11 @@ export function reference(element, scheme) {
       <div><M.EmptyState title="Empty" description="Note" icon="!"><M.EmptyState.Actions>Actions</M.EmptyState.Actions></M.EmptyState></div>
       <div><M.InputLabel required size="md">Subject</M.InputLabel><M.InputDescription>Note</M.InputDescription><M.InputError size="sm">Oops</M.InputError><M.InputSuccess>Great</M.InputSuccess><M.InputPlaceholder>Hint</M.InputPlaceholder><M.InputClearButton/></div>
       <div><M.Toolbar><M.Toolbar.ToggleGroup type="single"><M.Toolbar.ToggleItem value="a">A</M.Toolbar.ToggleItem><M.Toolbar.ToggleItem value="b">B</M.Toolbar.ToggleItem></M.Toolbar.ToggleGroup></M.Toolbar></div>
+      <div><NavigationProgress withinPortal={false} initialProgress={30} stepInterval={150}/><button>Start progress</button><button>Complete</button></div>
+      <div><Dropzone accept={['image/png']} maxSize={3} onDrop={() => {}}><Dropzone.Idle>Choose</Dropzone.Idle><Dropzone.Accept>Drop</Dropzone.Accept><Dropzone.Reject>Reject</Dropzone.Reject></Dropzone><span/></div>
+      <div><Notifications withinPortal={false} limit={1} autoClose={false} transitionDuration={0}/></div>
+      <div><EmojiPicker data={emojis}/></div>
+      <div><EmojiPickerInput data={emojis} label="Emoji" placeholder="Pick" clearable/></div>
     </M.MantineProvider>
   ));
 }

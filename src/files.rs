@@ -100,7 +100,7 @@ pub fn DownloadTrigger(
 
 #[derive(Clone, Copy)]
 pub struct FileController {
-    input: NodeRef<leptos::html::Input>,
+    pub(crate) input: NodeRef<leptos::html::Input>,
     pub files: RwSignal<Vec<File>, LocalStorage>,
 }
 impl FileController {
@@ -248,20 +248,15 @@ pub fn FileInput(
     data-error=move||flag(!error.with(String::is_empty)) data-variant=field.variant.clone()
     aria-describedby=field.described() aria-required=flag(required) aria-readonly=move||flag(readonly.get())
     on:click=move|_|if !readonly.get_untracked(){controller.open();}>{display}</button>};
-    let clear = clearable.then(|| {
-        (move || {
-            (!controller.files.with(Vec::is_empty) && !disabled.get() && !readonly.get()).then(
-                || {
-                    view! {
-                        <CloseButton attr:aria-label=clear_label.clone() on:click=move|_|{
-                            controller.reset();
-                            if let Some(f)=on_change{f.run(Vec::new());}
-                        }/>
-                    }
-                },
-            )
-        })
-        .into_any()
-    });
+    let clear = crate::input::RightSection::when(
+        move || {
+            clearable && !controller.files.with(Vec::is_empty) && !disabled.get() && !readonly.get()
+        },
+        move || {
+            view! {<CloseButton attr:aria-label=clear_label.clone() on:click=move|_|{
+                controller.reset();if let Some(f)=on_change{f.run(Vec::new());}
+            }/>}
+        },
+    );
     view! {{picker}{field.wrap(control.into_any(),None,clear,true,true)}}
 }
