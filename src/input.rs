@@ -1,0 +1,655 @@
+use crate::{
+    ActionIcon, CloseButton,
+    classes::{input as css, password_input as password},
+    theme::*,
+};
+use leptos::prelude::*;
+use web_sys::KeyboardEvent;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Choice {
+    pub label: String,
+    pub value: String,
+    pub disabled: bool,
+    pub group: Option<String>,
+}
+impl Choice {
+    pub fn new(value: impl Into<String>, label: impl Into<String>) -> Self {
+        Self {
+            value: value.into(),
+            label: label.into(),
+            disabled: false,
+            group: None,
+        }
+    }
+    pub fn disabled(mut self) -> Self {
+        self.disabled = true;
+        self
+    }
+    pub fn group(mut self, group: impl Into<String>) -> Self {
+        self.group = Some(group.into());
+        self
+    }
+}
+impl From<&str> for Choice {
+    fn from(s: &str) -> Self {
+        Self::new(s, s)
+    }
+}
+impl From<String> for Choice {
+    fn from(s: String) -> Self {
+        Self::new(s.clone(), s)
+    }
+}
+
+pub fn choices<S: Into<Choice>>(items: impl IntoIterator<Item = S>) -> Vec<Choice> {
+    items.into_iter().map(Into::into).collect()
+}
+
+#[derive(Clone)]
+pub(crate) struct Field {
+    pub name: &'static str,
+    pub id: String,
+    pub size: String,
+    pub variant: String,
+    pub radius: String,
+    pub label: String,
+    pub description: String,
+    pub error: Signal<String>,
+    pub success: Signal<String>,
+    pub required: bool,
+    pub disabled: Signal<bool>,
+    pub styles: Styles,
+}
+
+impl Default for Field {
+    fn default() -> Self {
+        Self {
+            name: "Input",
+            id: id("input"),
+            size: "sm".into(),
+            variant: "default".into(),
+            radius: String::new(),
+            label: String::new(),
+            description: String::new(),
+            error: Signal::default(),
+            success: Signal::default(),
+            required: false,
+            disabled: Signal::default(),
+            styles: Styles::default(),
+        }
+    }
+}
+
+impl Field {
+    pub fn class(&self, part: &str, base: &str) -> String {
+        let wrapper = matches!(
+            part,
+            "root" | "label" | "required" | "description" | "error" | "success"
+        );
+        let start = if wrapper {
+            base.replace("mantine-Input-", "mantine-InputWrapper-")
+        } else {
+            base.to_string()
+        };
+        let static_class = if matches!(self.name, "Input" | "InputWrapper") {
+            String::new()
+        } else {
+            format!("mantine-{}-{part}", self.name)
+        };
+        self.styles.classes(part, &join(&[&start, &static_class]))
+    }
+    pub fn described(&self) -> impl Fn() -> Option<String> + Send + Sync + 'static {
+        let id = self.id.clone();
+        let error = self.error;
+        let success = self.success;
+        let description = !self.description.is_empty();
+        move || {
+            let mut ids = Vec::new();
+            if !error.with(String::is_empty) {
+                ids.push(format!("{id}-error"));
+            } else if !success.with(String::is_empty) {
+                ids.push(format!("{id}-success"));
+            }
+            if description {
+                ids.push(format!("{id}-description"));
+            }
+            opt(ids.join(" "))
+        }
+    }
+    pub fn label_wrap(&self, content: AnyView) -> AnyView {
+        if self.name == "Input" {
+            return content;
+        }
+        let error = self.error;
+        let success = self.success;
+        let required = self.required;
+        let size = self.size.clone();
+        let label = self.label.clone();
+        let desc = self.description.clone();
+        let id = &self.id;
+        let fz = font_size(&size);
+        let small = format!("calc({fz} - {})", rem(2.));
+        let mut root_vars = String::new();
+        let extra = if self.name == "PasswordInput" {
+            set(
+                &mut root_vars,
+                "--psi-icon-size",
+                &size_var("psi-icon-size", &size),
+            );
+            set(
+                &mut root_vars,
+                "--psi-button-size",
+                &size_var("psi-button-size", &size),
+            );
+            password::ROOT
+        } else {
+            ""
+        };
+        let msg = |part: &'static str, base: &'static str, signal: Signal<String>| {
+            let mid = format!("{id}-{part}");
+            let style = self
+                .styles
+                .css(part, &format!("--input-{part}-size:{small};"));
+            let class = self.class(part, base);
+            let size = size.clone();
+            move || {
+                let msg = signal.get();
+                (!msg.is_empty() && (part!="success" || error.with(String::is_empty))).then(||view!{
+                    <p id=mid.clone() class=class.clone() style=style.clone() data-size=size.clone()>{msg}</p>
+                })
+            }
+        };
+        let error_text = msg("error", css::ERROR, error);
+        let success_text = msg("success", css::SUCCESS, success);
+        view!{
+            <div class=join(&[extra,&self.class("root",css::ROOT)]) data-size=size.clone()
+                style=self.styles.css("root",&root_vars) data-error=move||flag(!error.with(String::is_empty))
+                data-variant=(self.variant!="default").then(||self.variant.clone())>
+                {(!label.is_empty()).then(||view!{
+                    <label for=id.clone() id=format!("{id}-label") class=self.class("label",css::LABEL)
+                        style=self.styles.css("label",&format!("--input-label-size:{fz}")) data-size=size.clone() data-required=flag(required)>
+                        {label}
+                        {required.then(||view!{<span class=self.class("required",css::REQUIRED) aria-hidden="true">" *"</span>})}
+                    </label>
+                })}
+                {(!desc.is_empty()).then(||view!{
+                    <p class=self.class("description",css::DESCRIPTION) id=format!("{id}-description")
+                        style=self.styles.css("description",&format!("--input-description-size:{small}")) data-size=size.clone()>{desc}</p>
+                })}
+                {content}
+                {error_text}
+                {success_text}
+            </div>
+        }.into_any()
+    }
+    pub fn wrap(
+        &self,
+        content: AnyView,
+        left: Option<AnyView>,
+        right: Option<AnyView>,
+        multiline: bool,
+        pointer: bool,
+    ) -> AnyView {
+        let error = self.error;
+        let success = self.success;
+        let disabled = self.disabled;
+        let top = !self.description.is_empty();
+        let mut vars = String::new();
+        if top {
+            set(
+                &mut vars,
+                "--input-margin-top",
+                "calc(var(--mantine-spacing-xs) / 2)",
+            );
+        }
+        set(
+            &mut vars,
+            "--input-height",
+            &size_var("input-height", &self.size),
+        );
+        set(&mut vars, "--input-fz", &font_size(&self.size));
+        set(&mut vars, "--input-radius", &crate::radius(&self.radius));
+        if multiline {
+            set(
+                &mut vars,
+                "--input-padding-y",
+                &size_var("input-padding-y", &self.size),
+            );
+        }
+        if self.name == "Input" {
+            set(&mut vars, "--input-left-section-pointer-events", "none");
+            set(&mut vars, "--input-right-section-pointer-events", "none");
+        }
+        let left_on = flag(left.is_some());
+        let right_on = flag(right.is_some());
+        let wrap = |pos: &'static str, child: AnyView| view! {<div class=self.class("section",css::SECTION) style=self.styles.css("section","") data-position=pos>{child}</div>};
+        self.label_wrap(view!{
+            <div class=self.class("wrapper",css::WRAPPER) data-variant=self.variant.clone() data-size=self.size.clone()
+                style=self.styles.css("wrapper",&vars)
+                style:--input-margin-bottom=move||(!error.with(String::is_empty)||!success.with(String::is_empty)).then_some("calc(var(--mantine-spacing-xs) / 2)")
+                data-multiline=flag(multiline) data-pointer=flag(pointer)
+                data-disabled=move||flag(disabled.get()) data-error=move||flag(!error.with(String::is_empty))
+                data-success=move||flag(error.with(String::is_empty)&&!success.with(String::is_empty))
+                data-with-left-section=left_on data-with-right-section=right_on>
+                {left.map(|v|wrap("left",v))}
+                {content}
+                {right.map(|v|wrap("right",v))}
+            </div>
+        }.into_any())
+    }
+}
+
+#[component]
+pub fn InputWrapper(
+    #[prop(into)] id: String,
+    #[prop(optional, into)] label: String,
+    #[prop(optional, into)] description: String,
+    #[prop(optional, into)] error: Signal<String>,
+    #[prop(optional, into)] success: Signal<String>,
+    #[prop(default="sm".into(),into)] size: String,
+    #[prop(optional)] required: bool,
+    #[prop(optional)] styles: Styles,
+    children: Children,
+) -> impl IntoView {
+    Field {
+        name: "InputWrapper",
+        id,
+        label,
+        description,
+        error,
+        success,
+        size,
+        required,
+        styles,
+        ..Field::default()
+    }
+    .label_wrap(children())
+}
+
+#[component]
+pub fn InputBase(
+    #[prop(optional, into)] id: Option<String>,
+    #[prop(optional, into)] label: String,
+    #[prop(optional, into)] description: String,
+    #[prop(optional, into)] error: Signal<String>,
+    #[prop(optional, into)] success: Signal<String>,
+    #[prop(default="sm".into(),into)] size: String,
+    #[prop(default="default".into(),into)] variant: String,
+    #[prop(optional, into)] radius: String,
+    #[prop(optional, into)] disabled: Signal<bool>,
+    #[prop(optional)] required: bool,
+    #[prop(optional, into)] left_section: Option<ViewFnOnce>,
+    #[prop(optional, into)] right_section: Option<ViewFnOnce>,
+    #[prop(optional)] styles: Styles,
+    children: Children,
+) -> impl IntoView {
+    let field = Field {
+        name: "InputBase",
+        id: id.unwrap_or_else(|| crate::theme::id("input")),
+        label,
+        description,
+        error,
+        success,
+        size,
+        variant,
+        radius,
+        disabled,
+        required,
+        styles,
+    };
+    let input = view! {<div id=field.id.clone() class=field.class("input",css::INPUT) data-variant=field.variant.clone() data-disabled=move||flag(disabled.get())>{children()}</div>};
+    field.wrap(
+        input.into_any(),
+        left_section.map(ViewFnOnce::run),
+        right_section.map(ViewFnOnce::run),
+        false,
+        false,
+    )
+}
+
+struct InputControl {
+    field: Field,
+    value: RwSignal<String>,
+    placeholder: String,
+    name: String,
+    input_type: String,
+    aria_label: String,
+    autocomplete: String,
+    autofocus: bool,
+    max_length: Option<usize>,
+    readonly: Signal<bool>,
+    node_ref: NodeRef<leptos::html::Input>,
+    on_input: Option<Callback<String>>,
+    on_keydown: Option<Callback<KeyboardEvent>>,
+    left: Option<ViewFnOnce>,
+    right: Option<ViewFnOnce>,
+    clear_label: String,
+}
+
+impl InputControl {
+    fn draw(self) -> AnyView {
+        let Self {
+            field,
+            value,
+            placeholder,
+            name,
+            input_type,
+            aria_label,
+            autocomplete,
+            autofocus,
+            max_length,
+            readonly,
+            node_ref,
+            on_input,
+            on_keydown,
+            left,
+            right,
+            clear_label,
+        } = self;
+        let password = field.name == "PasswordInput";
+        let visible = RwSignal::new(false);
+        let error = field.error;
+        let success = field.success;
+        let disabled = field.disabled;
+        let required = field.required;
+        let has_error = move || flag(!error.with(String::is_empty));
+        let has_success =
+            move || flag(error.with(String::is_empty) && !success.with(String::is_empty));
+        let input_class = if password {
+            password::INNER_INPUT.into()
+        } else {
+            field.class("input", css::INPUT)
+        };
+        let change = move |text: String| {
+            if let Some(f) = on_input {
+                f.run(text.clone());
+            }
+            if !value.is_disposed() && value.with_untracked(|v| *v != text) {
+                value.set(text);
+            }
+        };
+        let variant = (!password).then(|| field.variant.clone());
+        let input = view! {
+            <input node_ref=node_ref id=field.id.clone() aria-label=opt(aria_label) class=input_class
+                style=field.styles.css("input","") name=opt(name) autocomplete=opt(autocomplete)
+                type=move||if password && visible.get(){"text".to_owned()}else{input_type.clone()}
+                required=required readonly=move||readonly.get() autofocus=autofocus maxlength=max_length
+                placeholder=opt(placeholder) disabled=move||disabled.get() data-disabled=move||flag(disabled.get())
+                aria-invalid=has_error aria-describedby=field.described() data-error=has_error data-success=has_success data-variant=variant
+                prop:value=move||value.get()
+                on:input=move|e|change(event_target_value(&e))
+                on:keydown=move|e|if let Some(f)=on_keydown{f.run(e)}/>
+        };
+        let control = if password {
+            view!{
+            <div class=join(&[password::INPUT,&field.class("input",css::INPUT)])
+                data-error=has_error data-variant=field.variant.clone() data-disabled=move||flag(disabled.get())>{input}</div>
+        }.into_any()
+        } else {
+            input.into_any()
+        };
+        let eye_bounds = "M0 0h256v256H0z";
+        let eye = "M128 56c-80 0-112 72-112 72s32 72 112 72 112-72 112-72-32-72-112-72z";
+        let end = if password {
+            Some(view!{
+                <ActionIcon variant="subtle" color="gray" disabled=disabled
+                    styles=Styles::default().class("root",password::VISIBILITY_TOGGLE)
+                    attr:tabindex="-1" attr:aria-pressed=move||visible.get().to_string()
+                    attr:aria-label=move||if visible.get(){"Hide password"}else{"Show password"}
+                    on:mousedown=move|e|e.prevent_default()
+                    on:click=move|_|visible.update(|v|*v=!*v)>
+                    <svg viewBox="0 0 256 256" style="width:var(--psi-icon-size);height:var(--psi-icon-size)" aria-hidden="true"
+                        stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" fill="none">
+                        <path d=eye_bounds stroke="none"/>
+                        <path d=eye/>
+                        <circle cx=128 cy=128 r=40/>
+                        {move||visible.get().then(||view!{<path d="M32 32L224 224"/>})}
+                    </svg>
+                </ActionIcon>
+            }.into_any())
+        } else if !clear_label.is_empty() {
+            Some((move||(!value.with(String::is_empty)&&!readonly.get()&&!disabled.get()).then(||view!{
+                <CloseButton attr:aria-label=clear_label.clone() on:mousedown=move|e|e.prevent_default() on:click=move|_|{
+                    change(String::new());
+                    if let Some(input)=node_ref.get_untracked(){let _=input.focus();}
+                }/>
+            })).into_any())
+        } else {
+            right.map(ViewFnOnce::run)
+        };
+        field.wrap(control, left.map(ViewFnOnce::run), end, false, false)
+    }
+}
+
+macro_rules! text_field {
+    ($name:ident,$type:literal) => {
+        #[component]
+        pub fn $name(
+            #[prop(optional, into)] id: Option<String>,
+            #[prop(optional, into)] name: String,
+            #[prop(default=$type.into(),into)] input_type: String,
+            #[prop(optional)] value: Option<RwSignal<String>>,
+            #[prop(optional, into)] default_value: String,
+            #[prop(optional, into)] aria_label: String,
+            #[prop(optional, into)] placeholder: String,
+            #[prop(optional, into)] label: String,
+            #[prop(optional, into)] description: String,
+            #[prop(optional, into)] error: Signal<String>,
+            #[prop(optional, into)] success: Signal<String>,
+            #[prop(default="sm".into(),into)] size: String,
+            #[prop(default="default".into(),into)] variant: String,
+            #[prop(optional, into)] radius: String,
+            #[prop(optional, into)] disabled: Signal<bool>,
+            #[prop(optional, into)] readonly: Signal<bool>,
+            #[prop(optional)] required: bool,
+            #[prop(optional)] autofocus: bool,
+            #[prop(optional, into)] autocomplete: String,
+            #[prop(optional)] max_length: Option<usize>,
+            #[prop(optional)] input_ref: NodeRef<leptos::html::Input>,
+            #[prop(optional)] on_input: Option<Callback<String>>,
+            #[prop(optional)] on_keydown: Option<Callback<KeyboardEvent>>,
+            #[prop(optional, into)] left_section: Option<ViewFnOnce>,
+            #[prop(optional, into)] right_section: Option<ViewFnOnce>,
+            #[prop(optional, into)] clear_label: String,
+            #[prop(optional)] styles: Styles,
+        ) -> impl IntoView {
+            let field = Field {
+                name: stringify!($name),
+                id: id.unwrap_or_else(|| crate::theme::id("input")),
+                size,
+                label,
+                description,
+                error,
+                success,
+                required,
+                variant,
+                radius,
+                disabled,
+                styles: styles.resolve(stringify!($name)),
+            };
+            InputControl {
+                field,
+                value: value.unwrap_or_else(|| RwSignal::new(default_value)),
+                placeholder,
+                name,
+                input_type,
+                aria_label,
+                autocomplete,
+                autofocus,
+                max_length,
+                readonly,
+                node_ref: input_ref,
+                on_input,
+                on_keydown,
+                left: left_section,
+                right: right_section,
+                clear_label,
+            }
+            .draw()
+        }
+    };
+}
+text_field!(Input, "text");
+text_field!(TextInput, "text");
+text_field!(PasswordInput, "password");
+
+#[component]
+pub fn Textarea(
+    #[prop(optional, into)] id: Option<String>,
+    #[prop(optional, into)] name: String,
+    #[prop(optional)] value: Option<RwSignal<String>>,
+    #[prop(optional, into)] default_value: String,
+    #[prop(optional, into)] aria_label: String,
+    #[prop(optional, into)] placeholder: String,
+    #[prop(optional, into)] label: String,
+    #[prop(optional, into)] description: String,
+    #[prop(optional, into)] error: Signal<String>,
+    #[prop(optional, into)] success: Signal<String>,
+    #[prop(default="sm".into(),into)] size: String,
+    #[prop(default="default".into(),into)] variant: String,
+    #[prop(optional, into)] radius: String,
+    #[prop(optional, into)] disabled: Signal<bool>,
+    #[prop(optional, into)] readonly: Signal<bool>,
+    #[prop(optional)] required: bool,
+    #[prop(optional)] autosize: bool,
+    #[prop(default = 2)] rows: usize,
+    #[prop(optional)] on_input: Option<Callback<String>>,
+    #[prop(optional)] on_blur: Option<Callback<()>>,
+    #[prop(optional)] styles: Styles,
+) -> impl IntoView {
+    let field = Field {
+        name: "Textarea",
+        id: id.unwrap_or_else(|| crate::theme::id("input")),
+        label,
+        description,
+        error,
+        success,
+        size,
+        variant,
+        radius,
+        disabled,
+        required,
+        styles: styles.resolve("Textarea"),
+    };
+    let value = value.unwrap_or_else(|| RwSignal::new(default_value));
+    let has_error = move || flag(!error.with(String::is_empty));
+    let css = if autosize {
+        format!(
+            "field-sizing:content;min-height:calc({rows}lh + 2 * var(--input-padding-y));resize:none"
+        )
+    } else {
+        String::new()
+    };
+    let control = view! {<textarea id=field.id.clone() name=opt(name) aria-label=opt(aria_label) aria-describedby=field.described()
+    class=field.class("input",css::INPUT) style=field.styles.css("input",&css)
+    data-variant=field.variant.clone() data-error=has_error aria-invalid=has_error rows=rows
+    placeholder=opt(placeholder) required=required readonly=move||readonly.get() disabled=move||disabled.get()
+    prop:value=move||value.get() on:input=move|ev|{
+        let next=event_target_value(&ev);
+        value.set(next.clone());
+        if let Some(f)=on_input{f.run(next);}
+    } on:blur=move|_|if let Some(f)=on_blur{f.run(());}></textarea>};
+    field.wrap(control.into_any(), None, None, true, false)
+}
+
+#[component]
+pub fn JsonInput(
+    #[prop(optional)] value: Option<RwSignal<String>>,
+    #[prop(optional, into)] default_value: String,
+    #[prop(optional, into)] label: String,
+    #[prop(default="Invalid JSON".into(),into)] validation_error: String,
+    #[prop(optional)] format_on_blur: bool,
+    #[prop(optional)] autosize: bool,
+    #[prop(default = 3)] rows: usize,
+) -> impl IntoView {
+    let value = value.unwrap_or_else(|| RwSignal::new(default_value));
+    let error = RwSignal::new(String::new());
+    let check = Callback::new(move |_| {
+        let text = value.get_untracked();
+        if text.trim().is_empty() {
+            error.set(String::new());
+            return;
+        }
+        match serde_json::from_str::<serde_json::Value>(&text) {
+            Ok(v) => {
+                error.set(String::new());
+                if format_on_blur {
+                    value.set(serde_json::to_string_pretty(&v).unwrap());
+                }
+            }
+            Err(_) => error.set(validation_error.clone()),
+        }
+    });
+    view! {<Textarea value label error rows autosize on_blur=check styles=Styles::default().style("input","font-family:var(--mantine-font-family-monospace)")/>}
+}
+
+#[component]
+pub fn NativeSelect(
+    data: Vec<Choice>,
+    #[prop(optional, into)] id: Option<String>,
+    #[prop(optional, into)] name: String,
+    #[prop(optional)] value: Option<RwSignal<String>>,
+    #[prop(optional, into)] label: String,
+    #[prop(optional, into)] description: String,
+    #[prop(optional, into)] error: Signal<String>,
+    #[prop(default="sm".into(),into)] size: String,
+    #[prop(default="default".into(),into)] variant: String,
+    #[prop(optional, into)] radius: String,
+    #[prop(optional, into)] disabled: Signal<bool>,
+    #[prop(optional)] required: bool,
+    #[prop(optional)] on_change: Option<Callback<String>>,
+    #[prop(optional)] styles: Styles,
+) -> impl IntoView {
+    let field = Field {
+        name: "NativeSelect",
+        id: id.unwrap_or_else(|| crate::theme::id("input")),
+        label,
+        description,
+        error,
+        size,
+        variant,
+        radius,
+        disabled,
+        required,
+        styles: styles
+            .resolve("NativeSelect")
+            .style("wrapper", "--input-right-section-pointer-events:none"),
+        ..Field::default()
+    };
+    let value = value.unwrap_or_else(|| {
+        RwSignal::new(
+            data.iter()
+                .find(|v| !v.disabled)
+                .map(|v| v.value.clone())
+                .unwrap_or_default(),
+        )
+    });
+    let options=data.chunk_by(|a,b|a.group==b.group).map(|group|{
+        let children=group.iter().map(|v|view!{<option value=v.value.clone() disabled=v.disabled>{v.label.clone()}</option>}).collect_view();
+        if let Some(label)=&group[0].group{view!{<optgroup label=label.clone()>{children}</optgroup>}.into_any()}else{children.into_any()}
+    }).collect_view();
+    let select = view! {<select id=field.id.clone() name=opt(name) class=field.class("input",css::INPUT) data-variant=field.variant.clone()
+    aria-invalid=move||flag(!error.with(String::is_empty)) aria-describedby=field.described()
+    disabled=move||disabled.get() required=required prop:value=move||value.get() on:change=move|ev|{
+        let next=event_target_value(&ev);
+        value.set(next.clone());
+        if let Some(f)=on_change{f.run(next);}
+    }>{options}</select>};
+    let end = view! {<ComboboxChevron size=field.size.clone()/>};
+    field.wrap(select.into_any(), None, Some(end.into_any()), false, true)
+}
+
+const CHEVRON_PATH: &str = "M4.93179 5.43179C4.75605 5.60753 4.75605 5.89245 4.93179 6.06819C5.10753 6.24392 5.39245 6.24392 5.56819 6.06819L7.49999 4.13638L9.43179 6.06819C9.60753 6.24392 9.89245 6.24392 10.0682 6.06819C10.2439 5.89245 10.2439 5.60753 10.0682 5.43179L7.81819 3.18179C7.73379 3.0974 7.61933 3.04999 7.49999 3.04999C7.38064 3.04999 7.26618 3.0974 7.18179 3.18179L4.93179 5.43179ZM10.0682 9.56819C10.2439 9.39245 10.2439 9.10753 10.0682 8.93179C9.89245 8.75606 9.60753 8.75606 9.43179 8.93179L7.49999 10.8636L5.56819 8.93179C5.39245 8.75606 5.10753 8.75606 4.93179 8.93179C4.75605 9.10753 4.75605 9.39245 4.93179 9.56819L7.18179 11.8182C7.35753 11.9939 7.64245 11.9939 7.81819 11.8182L10.0682 9.56819Z";
+
+#[component]
+pub fn ComboboxChevron(#[prop(default="sm".into(),into)] size: String) -> impl IntoView {
+    let style = format!(
+        "--combobox-chevron-size:{}",
+        size_var("combobox-chevron-size", &size)
+    );
+    view! {<svg class=crate::classes::combobox::CHEVRON data-combobox-chevron="true" style=style data-size=size
+        viewBox="0 0 15 15" fill="none" aria-hidden="true">
+        <path d=CHEVRON_PATH fill="currentColor" fill-rule="evenodd" clip-rule="evenodd"/>
+    </svg>}
+}

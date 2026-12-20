@@ -1,0 +1,8 @@
+[package]
+name = "bindgen"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+[dependencies]
+wasm-bindgen-cli-support = "0.2"

@@ -1,0 +1,548 @@
+use crate::classes::COLORS;
+use leptos::prelude::*;
+use std::{collections::BTreeMap, fmt::Write, sync::Arc};
+
+#[derive(Default, Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ColorScheme {
+    #[default]
+    Light,
+    Dark,
+    Auto,
+}
+
+#[derive(Clone, Debug)]
+pub struct Theme {
+    pub primary_color: String,
+    pub default_radius: String,
+    pub font_family: Option<String>,
+    pub cursor_type: String,
+    pub auto_contrast: bool,
+    pub luminance_threshold: f32,
+    pub respect_reduced_motion: bool,
+    pub colors: BTreeMap<String, [String; 10]>,
+    pub variables: BTreeMap<String, String>,
+    pub components: BTreeMap<String, Styles>,
+}
+
+impl Default for Theme {
+    fn default() -> Self {
+        Self {
+            primary_color: "blue".into(),
+            default_radius: "md".into(),
+            font_family: None,
+            cursor_type: "default".into(),
+            auto_contrast: false,
+            luminance_threshold: 0.3,
+            respect_reduced_motion: false,
+            colors: BTreeMap::new(),
+            variables: BTreeMap::new(),
+            components: BTreeMap::new(),
+        }
+    }
+}
+
+impl Theme {
+    pub fn css(&self, selector: &str) -> String {
+        let mut vars = String::new();
+        if self.default_radius != "md" {
+            set(
+                &mut vars,
+                "--mantine-radius-default",
+                &radius(&self.default_radius),
+            );
+        }
+        if let Some(font) = &self.font_family {
+            set(&mut vars, "--mantine-font-family", font);
+        }
+        if self.cursor_type != "default" {
+            set(&mut vars, "--mantine-cursor-type", &self.cursor_type);
+        }
+        if self.primary_color != "blue" {
+            for suffix in [
+                "0",
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6",
+                "7",
+                "8",
+                "9",
+                "filled",
+                "filled-hover",
+                "light",
+                "light-hover",
+                "light-color",
+                "contrast",
+            ] {
+                set(
+                    &mut vars,
+                    &format!("--mantine-primary-color-{suffix}"),
+                    &palette(&self.primary_color, suffix),
+                );
+            }
+        }
+        for (name, scale) in &self.colors {
+            for (i, value) in scale.iter().enumerate() {
+                set(&mut vars, &format!("--mantine-color-{name}-{i}"), value);
+            }
+        }
+        for (key, value) in &self.variables {
+            set(&mut vars, key, value);
+        }
+        let mut css = String::new();
+        if !vars.is_empty() {
+            let _ = write!(css, "{selector}{{{vars}}}");
+        }
+        for (scheme, main, light, hover, text) in
+            [("light", 6, 0.1, 0.12, 6), ("dark", 8, 0.15, 0.2, 3)]
+        {
+            if self.colors.is_empty() {
+                break;
+            }
+            let _ = write!(css, "{selector}[data-mantine-color-scheme={scheme}]{{");
+            for (name, scale) in &self.colors {
+                let p = format!("--mantine-color-{name}");
+                for (key, value) in [
+                    ("filled", palette(name, main)),
+                    ("filled-hover", palette(name, main + 1)),
+                    (
+                        "text",
+                        palette(name, if scheme == "dark" { 4 } else { main }),
+                    ),
+                    ("light", alpha(&scale[main], light)),
+                    ("light-hover", alpha(&scale[main], hover)),
+                    ("light-color", palette(name, text)),
+                    (
+                        "outline",
+                        palette(name, if scheme == "dark" { 4 } else { main }),
+                    ),
+                    (
+                        "outline-hover",
+                        alpha(&scale[if scheme == "dark" { 4 } else { main }], 0.05),
+                    ),
+                    ("contrast", self.contrast(&scale[main])),
+                ] {
+                    set(&mut css, &format!("{p}-{key}"), &value);
+                }
+            }
+            css.push('}');
+        }
+        css
+    }
+
+    fn swatch<'a>(&'a self, name: &str, shade: usize) -> Option<&'a str> {
+        self.colors
+            .get(name)
+            .and_then(|s| s.get(shade))
+            .map(String::as_str)
+            .or_else(|| {
+                COLORS
+                    .iter()
+                    .find(|(n, _)| *n == name)
+                    .and_then(|(_, s)| s.get(shade).copied())
+            })
+    }
+
+    fn contrast(&self, value: &str) -> String {
+        let light = parse_hex(value).is_some_and(|rgb| {
+            let channels = rgb.map(|c| {
+                let v = c as f32 / 255.;
+                if v <= 0.04045 {
+                    v / 12.92
+                } else {
+                    ((v + 0.055) / 1.055).powf(2.4)
+                }
+            });
+            channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722
+                > self.luminance_threshold
+        });
+        color_var(if light { "black" } else { "white" })
+    }
+
+    pub fn resolve_color(&self, color: &str) -> String {
+        let (name, shade) = split_shade(color);
+        if self.swatch(name, 0).is_some() {
+            if let Some(shade) = shade {
+                palette(name, shade)
+            } else {
+                palette(name, "filled")
+            }
+        } else if matches!(
+            color,
+            "dimmed"
+                | "bright"
+                | "white"
+                | "black"
+                | "text"
+                | "body"
+                | "placeholder"
+                | "default"
+                | "error"
+        ) {
+            color_var(color)
+        } else {
+            color.to_string()
+        }
+    }
+
+    pub fn variant(
+        &self,
+        color: &str,
+        variant: &str,
+        auto_contrast: Option<bool>,
+    ) -> VariantColors {
+        let color = if color.is_empty() {
+            &self.primary_color
+        } else {
+            color
+        };
+        let (name, shade) = split_shade(color);
+        let swatch = self.swatch(name, shade.unwrap_or(6));
+        let plain = shade.is_none() && swatch.is_some();
+        let parsed = self.resolve_color(color);
+        let raw = swatch.unwrap_or(color);
+        let outline = if plain {
+            palette(name, "outline")
+        } else {
+            parsed.clone()
+        };
+        let transparent = || "transparent".to_string();
+        let light = || {
+            if plain {
+                palette(name, "light-hover")
+            } else {
+                alpha(raw, 0.12)
+            }
+        };
+        let subtle = || {
+            if plain {
+                palette(name, "light-color")
+            } else if let Some(i) = shade.filter(|_| swatch.is_some()) {
+                palette(name, i.min(6))
+            } else {
+                parsed.clone()
+            }
+        };
+        let white = || color_var("white");
+        let border = |c: &str| format!("calc(0.0625rem * var(--mantine-scale)) solid {c}");
+        let (background, hover, foreground, bd) = match variant {
+            "none" => (
+                transparent(),
+                transparent(),
+                "inherit".into(),
+                "none".into(),
+            ),
+            "default" => (
+                color_var("default"),
+                color_var("default-hover"),
+                color_var("default-color"),
+                border(&color_var("default-border")),
+            ),
+            "white" => (
+                white(),
+                "rgb(252,252,252)".into(),
+                parsed,
+                border("transparent"),
+            ),
+            "outline" => (
+                transparent(),
+                if plain {
+                    palette(name, "outline-hover")
+                } else {
+                    alpha(raw, 0.05)
+                },
+                outline.clone(),
+                border(&outline),
+            ),
+            "light" => (
+                if plain {
+                    palette(name, "light")
+                } else if swatch.is_some() {
+                    raw.to_string()
+                } else {
+                    alpha(raw, 0.1)
+                },
+                if !plain && swatch.is_some() {
+                    darken(raw, 0.1)
+                } else {
+                    light()
+                },
+                if swatch.is_some() {
+                    palette(name, "light-color")
+                } else {
+                    parsed
+                },
+                border("transparent"),
+            ),
+            "subtle" => (transparent(), light(), subtle(), border("transparent")),
+            "transparent" => (
+                transparent(),
+                transparent(),
+                subtle(),
+                border("transparent"),
+            ),
+            "gradient" => {
+                let bg = format!(
+                    "linear-gradient(45deg, {} 0%, {} 100%)",
+                    palette("blue", "filled"),
+                    palette("cyan", "filled")
+                );
+                (bg.clone(), bg, white(), "none".into())
+            }
+            _ => {
+                let hover = if plain {
+                    palette(name, "filled-hover")
+                } else if let Some(i) = shade.filter(|_| swatch.is_some()) {
+                    palette(name, if i == 9 { 8 } else { i + 1 })
+                } else {
+                    darken(color, 0.1)
+                };
+                (
+                    parsed,
+                    hover,
+                    if auto_contrast.unwrap_or(self.auto_contrast) {
+                        self.contrast(raw)
+                    } else {
+                        white()
+                    },
+                    border("transparent"),
+                )
+            }
+        };
+        VariantColors {
+            background,
+            hover,
+            color: foreground,
+            border: bd,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct VariantColors {
+    pub background: String,
+    pub hover: String,
+    pub color: String,
+    pub border: String,
+}
+
+impl VariantColors {
+    pub fn css(&self, prefix: &str) -> String {
+        format!(
+            "--{prefix}-bg:{};--{prefix}-hover:{};--{prefix}-color:{};--{prefix}-bd:{};",
+            self.background, self.hover, self.color, self.border
+        )
+    }
+}
+
+#[derive(Debug, Default, Clone)]
+pub struct Styles {
+    pub class_names: BTreeMap<String, String>,
+    pub styles: BTreeMap<String, String>,
+    pub unstyled: bool,
+}
+
+impl Styles {
+    pub fn class(mut self, selector: &str, class: impl Into<String>) -> Self {
+        self.class_names.insert(selector.to_string(), class.into());
+        self
+    }
+    pub fn style(mut self, selector: &str, style: impl Into<String>) -> Self {
+        self.styles.insert(selector.to_string(), style.into());
+        self
+    }
+    pub fn var(self, name: &str, value: &str) -> Self {
+        let mut styles = self;
+        set(styles.styles.entry("root".into()).or_default(), name, value);
+        styles
+    }
+    pub fn classes(&self, part: &str, base: &str) -> String {
+        join(&[
+            if self.unstyled { "" } else { base },
+            self.class_names.get(part).map_or("", String::as_str),
+        ])
+    }
+    pub fn css(&self, part: &str, base: &str) -> String {
+        let mut result = if self.unstyled {
+            String::new()
+        } else {
+            base.to_string()
+        };
+        if let Some(extra) = self.styles.get(part) {
+            if !result.ends_with(';') && !result.is_empty() {
+                result.push(';')
+            }
+            result.push_str(extra);
+        }
+        result
+    }
+    pub fn resolve(mut self, name: &str) -> Self {
+        if let Some(defaults) = use_theme().components.get(name) {
+            for (key, value) in &defaults.class_names {
+                let extra = self.class_names.entry(key.clone()).or_default();
+                *extra = join(&[value, extra]);
+            }
+            for (key, value) in &defaults.styles {
+                let extra = self.styles.entry(key.clone()).or_default();
+                *extra = format!("{value};{extra}");
+            }
+            self.unstyled |= defaults.unstyled;
+        }
+        self
+    }
+}
+
+pub fn use_theme() -> Arc<Theme> {
+    use_context::<Arc<Theme>>().unwrap_or_default()
+}
+
+#[component]
+pub fn MantineProvider(
+    #[prop(optional)] theme: Theme,
+    #[prop(optional, into)] color_scheme: Signal<ColorScheme>,
+    children: Children,
+) -> impl IntoView {
+    let css = theme.css(":root");
+    let respect = theme.respect_reduced_motion;
+    provide_context(Arc::new(theme));
+    Effect::new(move |_| {
+        let scheme = color_scheme.get();
+        let root = document().document_element().unwrap();
+        let media = window()
+            .match_media("(prefers-color-scheme: dark)")
+            .unwrap()
+            .unwrap();
+        let apply = move |dark: bool| {
+            let _ = root.set_attribute(
+                "data-mantine-color-scheme",
+                if dark { "dark" } else { "light" },
+            );
+            let _ = root.toggle_attribute_with_force("data-respect-reduced-motion", respect);
+        };
+        apply(scheme == ColorScheme::Dark || scheme == ColorScheme::Auto && media.matches());
+        if scheme == ColorScheme::Auto {
+            let listener = gloo_events::EventListener::new(&media, "change", move |e| {
+                apply(event_target::<web_sys::MediaQueryList>(e).matches());
+            });
+            StoredValue::new_local(listener);
+        }
+    });
+    view! { {(!css.is_empty()).then(||view!{<style>{css}</style>})} {children()} }
+}
+
+pub(crate) fn set(buf: &mut String, key: &str, value: &str) {
+    if !value.is_empty() {
+        if !buf.ends_with(';') && !buf.ends_with('{') && !buf.is_empty() {
+            buf.push(';');
+        }
+        let _ = write!(buf, "{key}:{value};");
+    }
+}
+pub(crate) fn join(parts: &[&str]) -> String {
+    parts
+        .iter()
+        .copied()
+        .filter(|v| !v.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+pub(crate) fn flag(on: bool) -> Option<&'static str> {
+    on.then_some("true")
+}
+pub(crate) fn opt(value: String) -> Option<String> {
+    (!value.is_empty()).then_some(value)
+}
+pub(crate) fn id(prefix: &str) -> String {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    format!("mantine-{prefix}-{}", NEXT.fetch_add(1, Ordering::Relaxed))
+}
+
+fn split_shade(color: &str) -> (&str, Option<usize>) {
+    match color.split_once('.') {
+        Some((name, s)) if s.len() == 1 && s.as_bytes()[0].is_ascii_digit() => {
+            (name, Some((s.as_bytes()[0] - b'0') as usize))
+        }
+        _ => (color, None),
+    }
+}
+fn palette(name: &str, suffix: impl std::fmt::Display) -> String {
+    format!("var(--mantine-color-{name}-{suffix})")
+}
+fn color_var(name: &str) -> String {
+    format!("var(--mantine-color-{name})")
+}
+pub fn color(value: &str) -> String {
+    use_theme().resolve_color(value)
+}
+pub fn rem(value: f64) -> String {
+    format!("calc({}rem * var(--mantine-scale))", value / 16.)
+}
+pub fn length(value: &str) -> String {
+    value
+        .strip_suffix("px")
+        .unwrap_or(value)
+        .parse::<f64>()
+        .map(rem)
+        .unwrap_or_else(|_| value.into())
+}
+pub fn size_var(prefix: &str, size: &str) -> String {
+    if matches!(
+        size.rsplit('-').next(),
+        Some("xs" | "sm" | "md" | "lg" | "xl")
+    ) {
+        format!("var(--{prefix}-{size})")
+    } else {
+        length(size)
+    }
+}
+pub fn radius(size: &str) -> String {
+    size_var("mantine-radius", size)
+}
+pub fn spacing(size: &str) -> String {
+    size_var("mantine-spacing", size)
+}
+pub fn font_size(size: &str) -> String {
+    size_var("mantine-font-size", size)
+}
+
+fn parse_hex(value: &str) -> Option<[u8; 3]> {
+    let hex = value.strip_prefix('#')?;
+    if !hex.is_ascii() {
+        return None;
+    }
+    let channel = |v| u8::from_str_radix(v, 16).ok();
+    match hex.len() {
+        3 | 4 => Some([
+            channel(&hex[0..1])? * 17,
+            channel(&hex[1..2])? * 17,
+            channel(&hex[2..3])? * 17,
+        ]),
+        6 | 8 => Some([
+            channel(&hex[0..2])?,
+            channel(&hex[2..4])?,
+            channel(&hex[4..6])?,
+        ]),
+        _ => None,
+    }
+}
+pub fn alpha(value: &str, amount: f32) -> String {
+    if let Some([r, g, b]) = parse_hex(value) {
+        format!("rgba({r},{g},{b},{amount})")
+    } else {
+        format!(
+            "color-mix(in srgb, {value} {}%, transparent)",
+            amount * 100.
+        )
+    }
+}
+pub fn darken(value: &str, amount: f32) -> String {
+    if let Some(rgb) = parse_hex(value) {
+        let [r, g, b] = rgb.map(|v| (v as f32 * (1. - amount)).round() as u8);
+        format!("rgb({r},{g},{b})")
+    } else {
+        format!("color-mix(in srgb, {value}, black {}%)", amount * 100.)
+    }
+}
