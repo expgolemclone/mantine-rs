@@ -14,7 +14,7 @@ wasm-bindgen = "0.2"
 web-sys = "0.3"
 
 [package]
-name = "mantine-rs"
+name = "mantine"
 description = "Unofficial native Mantine components for Leptos"
 keywords = ["mantine", "leptos", "components", "ui", "wasm"]
 categories = ["gui", "wasm", "web-programming"]
@@ -26,9 +26,6 @@ include = ["/src", "/tests/*.rs", "/LICENSE", "/LICENSE-MANTINE"]
 
 [package.metadata.docs.rs]
 all-features = true
-
-[lib]
-name = "mantine"
 
 [dependencies]
 leptos.workspace = true

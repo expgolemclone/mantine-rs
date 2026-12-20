@@ -9,6 +9,6 @@ crate-type = ["cdylib"]
 
 [dependencies]
 leptos.workspace = true
-mantine = { package = "mantine-rs", path = "../..", features = ["full"] }
+mantine = { path = "../..", features = ["full"] }
 wasm-bindgen.workspace = true
 console_error_panic_hook = "0.1"
