@@ -79,8 +79,9 @@ function dependencies(file, seen) {
 }
 const parts = new Map();
 const esm = join(core, 'esm');
-for (const [, name, file] of read(join(esm, 'index.mjs')).matchAll(/import \{ (\w+) \} from "(\.\/components\/.+?\.mjs)"/g)) {
-  if (/^[A-Z][A-Za-z0-9]+$/.test(name) && !name.endsWith('Context')) {
+for (const [, names, file] of read(join(esm, 'index.mjs')).matchAll(/import \{ ([^}]+) \} from "(\.\/components\/.+?\.mjs)"/g)) {
+  for (const name of names.split(', ')) {
+    if (!/^[A-Z][A-Za-z0-9]+$/.test(name) || name.endsWith('Context')) continue;
     const group = file.split('/')[2];
     // Compound components can import their own styles even if the root has none.
     const bits = dependencies(resolve(esm, file), new Set());
