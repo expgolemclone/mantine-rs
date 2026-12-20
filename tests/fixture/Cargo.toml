@@ -12,3 +12,4 @@ leptos.workspace = true
 mantine = { path = "../..", features = ["full"] }
 wasm-bindgen.workspace = true
 console_error_panic_hook = "0.1"
+serde_json = "1"

@@ -2,6 +2,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import * as M from '@mantine/core';
+import { CodeHighlight, InlineCodeHighlight, CodeHighlightTabs, Diff, JsonViewer } from '@mantine/code-highlight';
 import { EmojiPicker, EmojiPickerInput } from '@mantine/emoji';
 import { Notifications } from '@mantine/notifications';
 import { NavigationProgress } from '@mantine/nprogress';
@@ -126,6 +127,15 @@ export function reference(element, scheme) {
       <div><Notifications withinPortal={false} limit={1} autoClose={false} transitionDuration={0}/></div>
       <div><EmojiPicker data={emojis}/></div>
       <div><EmojiPickerInput data={emojis} label="Emoji" placeholder="Pick" clearable/></div>
+      <div><CodeHighlight code={"\n  let x = 1;\n  let y = 2;\n"} language="ts" withLineNumbers withBorder withFirstLineIndentation/></div>
+      <div><InlineCodeHighlight code=" const x = 5; " language="ts" radius="sm"/></div>
+      <div><CodeHighlight code={"\n  let x = 1;\n  let y = 2;\n"} withExpandButton defaultExpanded={false} maxCollapsedHeight={28} withCopyButton={false}/></div>
+      <div><CodeHighlightTabs code={[{fileName:"app.rs",language:"rust",code:"fn main() {}"},{fileName:"test.rs",language:"rust",code:"assert!(true);"}]} withCopyButton={false}/></div>
+      <div><Diff previousValue={"a\nb\nlet x = 1;\nend\nz"} currentValue={"a\nb\nlet x = 2;\nend\nz"} contextLines={1}/></div>
+      <div><Diff previousValue={"hi\nold line"} currentValue={"hi\nnew line\nadded"} mode="split" diffMethod="chars" withLineNumbers={false}/></div>
+      <div><JsonViewer value={{title:"box",items:[1,2],opts:{enabled:true}}} withLineNumbers withControls withChevrons/></div>
+      <div><JsonViewer value={[true,{key:"text",n:3},null]} rootName="root" withKeyQuotes withTypes withSize withBorder withCopyButton defaultExpandDepth={2}/></div>
+      <div><JsonViewer value={{data:[1,2,3,4,5],sample:"A😀Z"}} collapseStringsAfterLength={2} groupArraysAfterLength={2} defaultExpandDepth={2} withCopy/></div>
     </M.MantineProvider>
   ));
 }

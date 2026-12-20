@@ -153,11 +153,13 @@ impl ScrollState {
             )
         };
         let mounted = Memo::new(move |_| {
-            self.enabled[i] && (self.kind == "always" || self.metrics.get().max(i) > 0)
+            self.enabled[i]
+                && (matches!(self.kind, "always" | "never") || self.metrics.get().max(i) > 0)
         });
         (move||mounted.get().then(||view!{
             <div node_ref=drag.node class=bar.clone() style=css.clone() data-orientation=orient data-mantine-scrollbar="true"
-                data-state=move||if self.visible(i)||drag.active.get().is_some(){"visible"}else{"hidden"}
+                data-state=move||(self.kind!="never").then_some(if self.visible(i)||drag.active.get().is_some(){"visible"}else{"hidden"})
+                data-hidden=flag(self.kind=="never")
                 data-vertical-scrollbar-position=(!self.position.is_empty()).then_some(self.position)
                 on:pointerdown=move|e|drag.down(e) on:pointermove=move|e|drag.moved(e,false)
                 on:pointerup=move|e|drag.end(e) on:lostpointercapture=move|e|drag.end(e)
@@ -168,7 +170,7 @@ impl ScrollState {
                         else{v.set_scroll_left(v.scroll_left()+(e.delta_x()+e.delta_y()).round() as i32);}
                     }
                 }>
-                <div class=thumb.clone() style=style.clone() data-state="visible"></div>
+                {(self.kind!="never").then(||view!{<div class=thumb.clone() style=style.clone() data-state="visible"></div>})}
             </div>
         })).into_any()
     }

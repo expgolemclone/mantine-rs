@@ -399,6 +399,12 @@ pub fn use_theme() -> Arc<Theme> {
     use_context::<Arc<Theme>>().unwrap_or_default()
 }
 
+#[derive(Clone, Copy)]
+struct ComputedScheme(RwSignal<ColorScheme>);
+pub fn use_computed_color_scheme() -> Signal<ColorScheme> {
+    use_context::<ComputedScheme>().map_or_else(|| ColorScheme::Light.into(), |ctx| ctx.0.into())
+}
+
 #[component]
 pub fn MantineProvider(
     #[prop(optional)] theme: Theme,
@@ -407,21 +413,38 @@ pub fn MantineProvider(
 ) -> impl IntoView {
     let css = theme.css(":root");
     let respect = theme.respect_reduced_motion;
+    let media = window()
+        .match_media("(prefers-color-scheme: dark)")
+        .unwrap()
+        .unwrap();
+    let resolve = |scheme: ColorScheme, dark: bool| {
+        if scheme == ColorScheme::Auto {
+            if dark {
+                ColorScheme::Dark
+            } else {
+                ColorScheme::Light
+            }
+        } else {
+            scheme
+        }
+    };
+    let computed = RwSignal::new(resolve(color_scheme.get_untracked(), media.matches()));
     Effect::new(move |_| {
         let scheme = color_scheme.get();
         let root = document().document_element().unwrap();
-        let media = window()
-            .match_media("(prefers-color-scheme: dark)")
-            .unwrap()
-            .unwrap();
         let apply = move |dark: bool| {
+            let next = resolve(scheme, dark);
+            if computed.get_untracked() != next {
+                computed.set(next);
+            }
+            let dark = next == ColorScheme::Dark;
             let _ = root.set_attribute(
                 "data-mantine-color-scheme",
                 if dark { "dark" } else { "light" },
             );
             let _ = root.toggle_attribute_with_force("data-respect-reduced-motion", respect);
         };
-        apply(scheme == ColorScheme::Dark || scheme == ColorScheme::Auto && media.matches());
+        apply(media.matches());
         if scheme == ColorScheme::Auto {
             let listener = gloo_events::EventListener::new(&media, "change", move |e| {
                 apply(event_target::<web_sys::MediaQueryList>(e).matches());
@@ -430,6 +453,7 @@ pub fn MantineProvider(
         }
     });
     view! { {(!css.is_empty()).then(||view!{<style>{css}</style>})} <Provider value=Arc::new(theme)>{
+        provide_context(ComputedScheme(computed));
         #[cfg(feature="nprogress")]
         provide_context(crate::create_nprogress());
         #[cfg(feature="notifications")]

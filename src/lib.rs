@@ -86,3 +86,7 @@ pub use emoji::*;
 mod lightbox;
 #[cfg(feature = "lightbox")]
 pub use lightbox::*;
+#[cfg(feature = "code-highlight")]
+mod code_highlight;
+#[cfg(feature = "code-highlight")]
+pub use code_highlight::*;

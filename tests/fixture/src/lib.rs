@@ -169,6 +169,15 @@ fn Examples() -> impl IntoView {
                 <div><Notifications within_portal=false store=notices limit=1 auto_close=0 transition_duration=0/></div>
                 <div><EmojiPicker data=emojis()/></div>
                 <div><EmojiPickerInput data=emojis() label="Emoji" placeholder="Pick" clearable=true/></div>
+                <div><CodeHighlight code="\n  let x = 1;\n  let y = 2;\n" language="ts" with_line_numbers=true with_border=true with_first_line_indentation=true/></div>
+                <div><InlineCodeHighlight code=" const x = 5; " language="ts" radius="sm"/></div>
+                <div><CodeHighlight code="\n  let x = 1;\n  let y = 2;\n" with_expand_button=true default_expanded=false max_collapsed_height="28" with_copy_button=false/></div>
+                <div><CodeHighlightTabs code=vec![CodeFile::new("app.rs","rust","fn main() {}"),CodeFile::new("test.rs","rust","assert!(true);")] with_copy_button=false/></div>
+                <div><Diff previous_value="a\nb\nlet x = 1;\nend\nz" current_value="a\nb\nlet x = 2;\nend\nz" context_lines=1/></div>
+                <div><Diff previous_value="hi\nold line" current_value="hi\nnew line\nadded" mode="split" diff_method="chars" with_line_numbers=false/></div>
+                <div><JsonViewer value=serde_json::json!({"title":"box","items":[1,2],"opts":{"enabled":true}}) with_line_numbers=true with_controls=true with_chevrons=true/></div>
+                <div><JsonViewer value=serde_json::json!([true,{"key":"text","n":3},null]) root_name="root" with_key_quotes=true with_types=true with_size=true with_border=true with_copy_button=true default_expand_depth=2/></div>
+                <div><JsonViewer value=serde_json::json!({"data":[1,2,3,4,5],"sample":"A😀Z"}) collapse_strings_after_length=2 group_arrays_after_length=2 default_expand_depth=2 with_copy=true/></div>
             </main>
             <aside id="actions">
                 <button id="gallery-open" on:click=move|_|gallery.open(vec![

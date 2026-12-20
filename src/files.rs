@@ -5,19 +5,14 @@ use wasm_bindgen::JsCast;
 use wasm_bindgen_futures::{JsFuture, spawn_local};
 use web_sys::{Blob, File, HtmlAnchorElement, HtmlInputElement, Url};
 
-#[component]
-pub fn CopyButton(
-    #[prop(into)] value: Signal<String>,
-    #[prop(default = 2000)] timeout: u64,
-    #[prop(optional)] copied: Option<RwSignal<bool>>,
-    #[prop(optional)] on_copy: Option<Callback<bool>>,
-    #[prop(optional, into)] disabled: Signal<bool>,
-    #[prop(optional)] styles: Styles,
-    #[prop(optional)] children: Option<Children>,
-) -> impl IntoView {
-    let copied = copied.unwrap_or_else(|| RwSignal::new(false));
+pub(crate) fn clipboard_handler(
+    value: Signal<String>,
+    timeout: u64,
+    copied: RwSignal<bool>,
+    on_copy: Option<Callback<bool>>,
+) -> Callback<web_sys::MouseEvent> {
     let sequence = StoredValue::new(0u64);
-    let copy = move |_| {
+    Callback::new(move |_| {
         let token = sequence.get_value() + 1;
         sequence.set_value(token);
         let promise = window()
@@ -44,8 +39,22 @@ pub fn CopyButton(
                 );
             }
         });
-    };
-    view! {<Button disabled styles attr:data-copied=move||flag(copied.get()) on:click=copy>
+    })
+}
+
+#[component]
+pub fn CopyButton(
+    #[prop(into)] value: Signal<String>,
+    #[prop(default = 2000)] timeout: u64,
+    #[prop(optional)] copied: Option<RwSignal<bool>>,
+    #[prop(optional)] on_copy: Option<Callback<bool>>,
+    #[prop(optional, into)] disabled: Signal<bool>,
+    #[prop(optional)] styles: Styles,
+    #[prop(optional)] children: Option<Children>,
+) -> impl IntoView {
+    let copied = copied.unwrap_or_else(|| RwSignal::new(false));
+    let copy = clipboard_handler(value, timeout, copied, on_copy);
+    view! {<Button disabled styles attr:data-copied=move||flag(copied.get()) on:click=move|e|copy.run(e)>
         {children.map(|f|f()).unwrap_or_else(||(move||if copied.get(){"Copied"}else{"Copy"}).into_any())}
     </Button>}
 }

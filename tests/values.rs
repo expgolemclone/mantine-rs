@@ -237,3 +237,46 @@ fn gallery_clamps_replacements_and_only_wraps_when_looping() {
         assert_eq!(g.current_index.get_untracked(), 0);
     });
 }
+
+#[cfg(feature = "code-highlight")]
+#[test]
+fn code_preserves_indentation_and_distinguishes_nested_keys() {
+    use mantine::{normalize_code, serialize_json_viewer_path, strip_shiki_code_blocks};
+    let example = "\r\n   \r\n  first\n    second  \n";
+    assert_eq!(normalize_code(example, false), "first\n    second");
+    assert_eq!(normalize_code(example, true), "  first\n    second");
+    assert_ne!(
+        serialize_json_viewer_path(&["a.b"]),
+        serialize_json_viewer_path(&["a", "b"])
+    );
+    assert_eq!(
+        strip_shiki_code_blocks("<pre class='x'><code><span>&lt;img&gt;</span></code></pre>"),
+        "<span>&lt;img&gt;</span>"
+    );
+}
+#[cfg(feature = "syntect")]
+#[test]
+fn rust_highlighter_retains_source_and_distinguishes_syntax() {
+    use leptos::prelude::*;
+    use mantine::{ColorScheme, HighlightRequest, create_syntect_adapter};
+    Owner::new().with(|| {
+        let src = "let number = 42;\nprintln!(\"<p>\");";
+        let output = untrack(|| {
+            create_syntect_adapter().highlight(HighlightRequest {
+                code: src.into(),
+                language: "rs".into(),
+                color_scheme: ColorScheme::Dark,
+            })
+        })
+        .unwrap();
+        assert_eq!(
+            output
+                .tokens
+                .iter()
+                .map(|t| t.text.as_str())
+                .collect::<String>(),
+            src
+        );
+        assert!(output.tokens.windows(2).any(|w| w[0].style != w[1].style));
+    });
+}
