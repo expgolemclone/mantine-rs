@@ -16,11 +16,16 @@ web-sys = "0.3"
 [package]
 name = "mantine-rs"
 description = "Unofficial native Mantine components for Leptos"
+keywords = ["mantine", "leptos", "components", "ui", "wasm"]
+categories = ["gui", "wasm", "web-programming"]
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
-include = ["/src", "/LICENSE", "/LICENSE-MANTINE"]
+include = ["/src", "/tests/*.rs", "/LICENSE", "/LICENSE-MANTINE"]
+
+[package.metadata.docs.rs]
+all-features = true
 
 [lib]
 name = "mantine"

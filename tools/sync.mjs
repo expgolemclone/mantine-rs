@@ -15,7 +15,9 @@ const snake = (s) => s.replace(/([a-z0-9])([A-Z])/g, '$1_$2').replace(/([A-Z])([
   .replaceAll(/-+/g, '_').toLowerCase();
 const cssDir = 'styles/css';
 mkdirSync(cssDir, { recursive: true });
-copyFileSync(join(core, 'LICENSE'), 'LICENSE-MANTINE');
+for (const dir of ['.', 'styles']) {
+  copyFileSync(join(core, 'LICENSE'), join(dir, 'LICENSE-MANTINE'));
+}
 
 const { ALL_COUNTRIES } = await import(pathToFileURL(join(core,'esm/components/PhoneInput/phone-data.mjs')));
 const literal = (s) => JSON.stringify(s ?? '');

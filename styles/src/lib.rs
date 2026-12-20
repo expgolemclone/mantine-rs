@@ -3,7 +3,7 @@
 mod generated;
 pub use generated::*;
 
-pub const LICENSE: &str = include_str!("../../LICENSE-MANTINE");
+pub const LICENSE: &str = include_str!("../LICENSE-MANTINE");
 
 /// Return the upstream core stylesheet restricted to the requested components,
 /// including shared dependencies and the three global style sheets.

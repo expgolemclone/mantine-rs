@@ -1,6 +1,8 @@
 [package]
 name = "mantine-styles"
 description = "Bundle Mantine CSS from Rust at build time"
+keywords = ["mantine", "leptos", "css", "styles"]
+categories = ["development-tools", "web-programming"]
 version.workspace = true
 edition.workspace = true
 license.workspace = true
