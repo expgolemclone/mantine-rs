@@ -111,3 +111,33 @@ fn masked_optional_digits_and_shared_dial_codes() {
         "+81 90 1234 5678"
     );
 }
+
+#[test]
+fn editing_text_after_a_mention_keeps_its_id_and_utf8_boundaries() {
+    use mantine::{MentionPattern, MentionText};
+    let sources = [MentionPattern::default(), MentionPattern::new("#")];
+    let parsed = MentionText::parse("🙂 @[太郎](42) at #[東京](japan)", &sources);
+    assert_eq!(parsed.text, "🙂 太郎 at 東京");
+    assert_eq!(parsed.mentions[1].id, "japan");
+    assert_eq!(
+        parsed.apply_change("🙂 太郎 now at 東京"),
+        "🙂 @[太郎](42) now at #[東京](japan)"
+    );
+    assert_eq!(parsed.apply_change("🙂 太郎 at 東"), "🙂 @[太郎](42) at ");
+    let mut source = MentionPattern::new("@");
+    source.markup = "<__id__|__display__>".into();
+    assert_eq!(MentionText::parse("<4|Bob>", &[source]).text, "Bob");
+}
+
+#[test]
+fn mention_templates_with_one_field_and_overlapping_triggers() {
+    use mantine::{MentionPattern, MentionText};
+    let mut pattern = MentionPattern::new("@");
+    pattern.markup = "<@__id__>".into();
+    pattern.with_trigger = true;
+    let sources = [pattern];
+    let parsed = MentionText::parse("🌿 <@42>! <@7>", &sources);
+    assert_eq!(parsed.text, "🌿 @42! @7");
+    assert_eq!(parsed.id_text(&sources), "🌿 @42! @7");
+    assert_eq!(parsed.apply_change("🌿 @4! @7"), "🌿 ! <@7>");
+}

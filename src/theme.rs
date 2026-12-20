@@ -379,6 +379,7 @@ impl Styles {
         result
     }
     pub fn resolve(mut self, name: &str) -> Self {
+        self.unstyled |= use_context::<Headless>().is_some();
         if let Some(defaults) = use_theme().components.get(name) {
             for (key, value) in &defaults.class_names {
                 let extra = self.class_names.entry(key.clone()).or_default();
@@ -429,6 +430,154 @@ pub fn MantineProvider(
         }
     });
     view! { {(!css.is_empty()).then(||view!{<style>{css}</style>})} <Provider value=Arc::new(theme)>{children()}</Provider> }
+}
+
+#[derive(Clone, Copy)]
+struct Headless;
+pub fn use_mantine_theme() -> Arc<Theme> {
+    use_theme()
+}
+
+#[component]
+pub fn MantineThemeProvider(
+    theme: Theme,
+    #[prop(default = true)] inherit: bool,
+    children: Children,
+) -> impl IntoView {
+    let mut theme = theme;
+    if inherit {
+        let parent = use_theme();
+        let base = Theme::default();
+        if theme.primary_color == base.primary_color {
+            theme.primary_color = parent.primary_color.clone();
+        }
+        if theme.default_radius == base.default_radius {
+            theme.default_radius = parent.default_radius.clone();
+        }
+        if theme.font_family.is_none() {
+            theme.font_family = parent.font_family.clone();
+        }
+        if theme.cursor_type == base.cursor_type {
+            theme.cursor_type = parent.cursor_type.clone();
+        }
+        for (name, value) in &parent.colors {
+            theme
+                .colors
+                .entry(name.clone())
+                .or_insert_with(|| value.clone());
+        }
+        for (name, value) in &parent.variables {
+            theme
+                .variables
+                .entry(name.clone())
+                .or_insert_with(|| value.clone());
+        }
+        for (name, value) in &parent.components {
+            theme
+                .components
+                .entry(name.clone())
+                .or_insert_with(|| value.clone());
+        }
+    }
+    view! {<Provider value=Arc::new(theme)>{children()}</Provider>}
+}
+
+#[component]
+pub fn HeadlessMantineProvider(
+    #[prop(optional)] theme: Theme,
+    children: Children,
+) -> impl IntoView {
+    view! {<Provider value=Headless><MantineThemeProvider theme>{children()}</MantineThemeProvider></Provider>}
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum Direction {
+    #[default]
+    Ltr,
+    Rtl,
+}
+impl Direction {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Ltr => "ltr",
+            Self::Rtl => "rtl",
+        }
+    }
+}
+pub fn use_direction() -> RwSignal<Direction> {
+    use_context().unwrap_or_else(|| RwSignal::new(Direction::Ltr))
+}
+#[component]
+pub fn DirectionProvider(
+    #[prop(optional)] direction: Option<RwSignal<Direction>>,
+    #[prop(optional)] initial_direction: Direction,
+    #[prop(default = true)] detect_direction: bool,
+    children: Children,
+) -> impl IntoView {
+    let direction = direction.unwrap_or_else(|| {
+        let rtl = detect_direction
+            && document()
+                .document_element()
+                .and_then(|root| root.get_attribute("dir"))
+                .as_deref()
+                == Some("rtl");
+        RwSignal::new(if rtl {
+            Direction::Rtl
+        } else {
+            initial_direction
+        })
+    });
+    Effect::new(move |_| {
+        if let Some(root) = document().document_element() {
+            let _ = root.set_attribute("dir", direction.get().as_str());
+        }
+    });
+    view! {<Provider value=direction>{children()}</Provider>}
+}
+
+#[component]
+pub fn InlineStyles(
+    #[prop(into)] selector: String,
+    #[prop(optional, into)] styles: String,
+    #[prop(optional)] media: Vec<(String, String)>,
+    #[prop(optional)] container: Vec<(String, String)>,
+    #[prop(optional, into)] nonce: String,
+) -> impl IntoView {
+    let mut css = format!("{selector}{{{styles}}}");
+    for (directive, rules) in [("media", media), ("container", container)] {
+        for (query, body) in rules {
+            let _ = write!(css, "@{directive} {query}{{{selector}{{{body}}}}}");
+        }
+    }
+    view! {<style nonce=opt(nonce)>{css}</style>}
+}
+
+#[component]
+pub fn ColorSchemeScript(
+    #[prop(optional)] default_color_scheme: ColorScheme,
+    #[prop(optional)] force_color_scheme: Option<ColorScheme>,
+    #[prop(default="mantine-color-scheme-value".into(),into)] local_storage_key: String,
+    #[prop(optional, into)] nonce: String,
+) -> impl IntoView {
+    let fallback = match force_color_scheme.unwrap_or(default_color_scheme) {
+        ColorScheme::Auto => "auto",
+        ColorScheme::Light => "light",
+        ColorScheme::Dark => "dark",
+    };
+    let lookup = if force_color_scheme.is_some() {
+        String::new()
+    } else {
+        let key = serde_json::to_string(&local_storage_key)
+            .unwrap()
+            .replace('<', "\\u003c");
+        format!(
+            "try{{const v=localStorage.getItem({key});if(['auto','light','dark'].includes(v))s=v}}catch{{}}"
+        )
+    };
+    let code = format!(
+        "(()=>{{let s='{fallback}';{lookup}if(s==='auto')s=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-mantine-color-scheme',s)}})()"
+    );
+    view! {<script nonce=opt(nonce)>{code}</script>}
 }
 
 pub(crate) fn set(buf: &mut String, key: &str, value: &str) {

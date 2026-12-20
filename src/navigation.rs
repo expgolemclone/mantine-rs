@@ -160,6 +160,9 @@ pub fn Pagination(
     })
 }
 
+pub use Pagination as PaginationRoot;
+pub use PaginationProps as PaginationRootProps;
+
 fn page_icon(d: &'static str) -> AnyView {
     view!{<svg class="mantine-rotate-rtl" viewBox="0 0 16 16" aria-hidden="true"
         style="width:calc(var(--pagination-control-size) / 1.8);height:calc(var(--pagination-control-size) / 1.8)">
@@ -371,10 +374,16 @@ pub struct StepperStep {
     pub children: Option<ChildrenFn>,
 }
 
+#[slot]
+pub struct StepperCompleted {
+    pub children: ChildrenFn,
+}
+
 #[component]
 pub fn Stepper(
     #[prop(into)] active: Signal<usize>,
     stepper_step: Vec<StepperStep>,
+    #[prop(optional)] stepper_completed: Option<StepperCompleted>,
     #[prop(optional, into)] completed: Option<ViewFn>,
     #[prop(optional)] on_step_click: Option<Callback<usize>>,
     #[prop(default = true)] allow_next_steps_select: bool,
@@ -453,7 +462,10 @@ pub fn Stepper(
     let content = move || {
         let index = active.get();
         if index >= count {
-            completed.as_ref().map(|v| v.run())
+            stepper_completed
+                .as_ref()
+                .map(|slot| (slot.children)())
+                .or_else(|| completed.as_ref().map(|v| v.run()))
         } else {
             contents[index].as_ref().map(|f| f())
         }
@@ -544,6 +556,81 @@ pub fn ToolbarToggle(
     }>{children()}</button>}
 }
 
+#[derive(Clone, Copy)]
+struct ToggleSet {
+    value: RwSignal<Vec<String>>,
+    disabled: Signal<bool>,
+    multiple: bool,
+    change: Option<Callback<Vec<String>>>,
+}
+
+#[component]
+pub fn ToolbarToggleGroup(
+    #[prop(optional)] value: Option<RwSignal<Vec<String>>>,
+    #[prop(optional)] mut default_value: Vec<String>,
+    #[prop(optional)] multiple: bool,
+    #[prop(optional, into)] disabled: Signal<bool>,
+    #[prop(optional)] on_change: Option<Callback<Vec<String>>>,
+    children: Children,
+) -> impl IntoView {
+    if !multiple {
+        default_value.truncate(1);
+    }
+    let ctx = ToggleSet {
+        value: value.unwrap_or_else(|| RwSignal::new(default_value)),
+        disabled,
+        multiple,
+        change: on_change,
+    };
+    view! {<Provider value=ctx><ToolbarGroup>{children()}</ToolbarGroup></Provider>}
+}
+
+#[component]
+pub fn ToolbarToggleItem(
+    #[prop(into)] value: String,
+    #[prop(optional, into)] disabled: Signal<bool>,
+    #[prop(optional, into)] aria_label: String,
+    #[prop(optional)] auto_width: bool,
+    children: Children,
+) -> impl IntoView {
+    let ctx = expect_context::<ToggleSet>();
+    let toolbar = expect_context::<ToolbarContext>();
+    let value = StoredValue::new(value);
+    let active = move || ctx.value.with(|v| v.contains(&value.get_value()));
+    let disabled = move || disabled.get() || ctx.disabled.get();
+    let current = toolbar.current;
+    let key = StoredValue::new(id("toolbar-item"));
+    if current.with_untracked(String::is_empty) && !untrack(disabled) {
+        current.set(key.get_value());
+    }
+    view! {<button type="button" class=join(&["mantine-focus-auto",tb::TOGGLE]) data-toolbar-toggle="true"
+    style=toolbar.colors.css("toolbar-toggle-active") data-auto-width=flag(auto_width) disabled=disabled data-disabled=move||flag(disabled())
+    aria-label=opt(aria_label) aria-pressed=move||active().to_string() data-active=move||flag(active())
+    tabindex=move||if current.get()==key.get_value()&&!disabled(){0}else{-1} on:focus=move|_|current.set(key.get_value())
+    on:click=move|_|{
+        if disabled(){return;}
+        ctx.value.update(|items|{
+            let v=value.get_value();
+            if let Some(i)=items.iter().position(|item|*item==v){items.remove(i);}
+            else{if !ctx.multiple{items.clear();}items.push(v);}
+        });
+        if let Some(cb)=ctx.change{cb.run(ctx.value.get_untracked());}
+    }>{children()}</button>}
+}
+
+#[derive(Clone, Copy)]
+struct ActionBarContext(Option<Callback<()>>);
+
+#[component]
+pub fn ActionBarCloseButton(
+    #[prop(default="Close".into(),into)] aria_label: String,
+    #[prop(optional, into)] size: String,
+    #[prop(optional)] styles: Styles,
+) -> impl IntoView {
+    let ctx = expect_context::<ActionBarContext>();
+    view! {<crate::CloseButton size styles attr:aria-label=aria_label on:click=move|_|if let Some(f)=ctx.0{f.run(())}/>}
+}
+
 #[component]
 pub fn ActionBar(
     #[prop(into)] opened: Signal<bool>,
@@ -572,7 +659,7 @@ pub fn ActionBar(
     class=styles.classes("root",&join(&[c::action_bar::ROOT,c::paper::ROOT])) style=styles.css("root",&vars)
     data-with-border="true" inert=move||!opened.get() style:visibility=move||if opened.get(){"visible"}else{"hidden"}
     style:transform=move||if opened.get(){"translateY(0)"}else{"translateY(100%)"}
-    style:opacity=move||if opened.get(){"1"}else{"0"}>{children()}</div>}
+    style:opacity=move||if opened.get(){"1"}else{"0"}><Provider value=ActionBarContext(on_close)>{children()}</Provider></div>}
 }
 #[component]
 pub fn ActionBarDivider() -> impl IntoView {

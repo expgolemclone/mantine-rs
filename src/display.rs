@@ -282,6 +282,17 @@ pub fn AvatarGroup(#[prop(optional, into)] spacing: String, children: Children) 
     view! {<div class=c::avatar::GROUP style=vars><Provider value=WithinAvatarGroup>{children()}</Provider></div>}
 }
 
+pub fn get_initials_color(name: &str) -> &'static str {
+    let palette = [
+        "blue", "cyan", "grape", "green", "indigo", "lime", "orange", "pink", "red", "teal",
+        "violet",
+    ];
+    let hash = name
+        .encode_utf16()
+        .fold(0i32, |v, c| v.wrapping_mul(31).wrapping_add(c as i32));
+    palette[hash.unsigned_abs() as usize % palette.len()]
+}
+
 #[component]
 pub fn Avatar(
     #[prop(optional, into)] src: String,
@@ -297,6 +308,11 @@ pub fn Avatar(
     let mut vars = String::new();
     set(&mut vars, "--avatar-size", &size_var("avatar-size", &size));
     set(&mut vars, "--avatar-radius", &crate::radius(&radius));
+    let color = if color == "initials" {
+        get_initials_color(&name).to_owned()
+    } else {
+        color
+    };
     if !color.is_empty() || !variant.is_empty() {
         vars.push_str(
             &use_theme()
@@ -332,16 +348,142 @@ pub fn Avatar(
     </div>}
 }
 
+#[derive(Clone, Default)]
+struct PersonaContext {
+    size: String,
+    name: String,
+    radius: String,
+    styles: Styles,
+}
+
+#[component]
+pub fn PersonaAvatar(
+    #[prop(optional, into)] name: String,
+    #[prop(optional, into)] src: String,
+    #[prop(optional, into)] size: String,
+    #[prop(optional, into)] color: String,
+    #[prop(optional, into)] radius: String,
+    #[prop(optional, into)] alt: Option<String>,
+    #[prop(optional)] children: Option<Children>,
+) -> impl IntoView {
+    let ctx = use_context::<PersonaContext>().unwrap_or_default();
+    let name = opt(name).unwrap_or(ctx.name);
+    let color = if color.is_empty() && !name.is_empty() {
+        "initials".into()
+    } else {
+        color
+    };
+    let styles = Styles::default()
+        .class(
+            "root",
+            ctx.styles.classes("avatar", "mantine-Persona-avatar"),
+        )
+        .style("root", ctx.styles.css("avatar", ""));
+    let hidden = flag(alt.is_none());
+    let size = opt(size).unwrap_or(ctx.size);
+    let radius = opt(radius).unwrap_or(ctx.radius);
+    let alt = alt.unwrap_or_default();
+    if let Some(children) = children {
+        view!{<Avatar name src color radius size alt styles attr:aria-hidden=hidden>{children()}</Avatar>}.into_any()
+    } else {
+        view! {<Avatar name src color radius size alt styles attr:aria-hidden=hidden/>}.into_any()
+    }
+}
+
+#[component]
+pub fn PersonaPresence(
+    #[prop(into)] presence: String,
+    #[prop(optional, into)] label: Option<String>,
+    #[prop(optional)] processing: bool,
+    #[prop(optional)] out_of_office: bool,
+    #[prop(optional, into)] color: String,
+    #[prop(optional, into)] ring_color: String,
+) -> impl IntoView {
+    if presence.is_empty() || presence == "none" {
+        return ().into_any();
+    }
+    let ctx = use_context::<PersonaContext>().unwrap_or_default();
+    let (status, default_label) = match presence.as_str() {
+        "available" => ("available", "Available"),
+        "busy" => ("busy", "Busy"),
+        "away" => ("away", "Away"),
+        "do-not-disturb" => ("do-not-disturb", "Do not disturb"),
+        "offline" => ("offline", "Offline"),
+        "out-of-office" => ("out-of-office", "Out of office"),
+        "blocked" => ("blocked", "Blocked"),
+        _ => ("unknown", "Unknown"),
+    };
+    let variant =
+        if !out_of_office && matches!(status, "available" | "busy" | "away" | "do-not-disturb") {
+            "filled"
+        } else {
+            "outline"
+        };
+    let mut vars = String::new();
+    set(&mut vars, "--persona-presence-color", &crate::color(&color));
+    set(
+        &mut vars,
+        "--persona-presence-ring-color",
+        &crate::color(&ring_color),
+    );
+    let glyph = if out_of_office && status != "blocked" {
+        "out-of-office"
+    } else {
+        status
+    };
+    let glyph = match glyph {
+        "do-not-disturb" => Some(
+            view! {<rect x="3.5" y="7" width="9" height="2" rx="1" fill="currentColor"/>}
+                .into_any(),
+        ),
+        "blocked" | "out-of-office" => Some(
+            view! {<path d=if glyph=="blocked"{"M4.5 11.5 11.5 4.5"}else{"M6 4.5 10 8 6 11.5"}
+            stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>}
+            .into_any(),
+        ),
+        _ => None,
+    };
+    let label = label.unwrap_or_else(|| {
+        if out_of_office && status != "out-of-office" {
+            format!("{default_label}, out of office")
+        } else {
+            default_label.into()
+        }
+    });
+    view!{<span class=ctx.styles.classes("presence",c::persona::PRESENCE) aria-hidden="true" style=ctx.styles.css("presence",&vars)
+        data-status=status data-variant=variant data-processing=flag(processing)>
+        {glyph.map(|v|view!{<svg viewBox="0 0 16 16" fill="none" aria-hidden="true">{v}</svg>})}
+    </span>{opt(label).map(|v|view!{<crate::VisuallyHidden>{v}</crate::VisuallyHidden>})}}.into_any()
+}
+
+#[component]
+pub fn PersonaText(
+    #[prop(default = 1)] level: usize,
+    #[prop(optional, into)] title: String,
+    children: Children,
+) -> impl IntoView {
+    let ctx = use_context::<PersonaContext>().unwrap_or_default();
+    view! {<div class=ctx.styles.classes("text",c::persona::TEXT) style=ctx.styles.css("text","") data-level=level title=opt(title)>{children()}</div>}
+}
+
 #[component]
 pub fn Persona(
-    #[prop(into)] name: String,
+    #[prop(optional, into)] name: String,
     #[prop(optional, into)] src: String,
     #[prop(optional, into)] secondary: String,
+    #[prop(optional, into)] tertiary: String,
+    #[prop(optional, into)] quaternary: String,
     #[prop(optional, into)] status: String,
     #[prop(default="md".into(),into)] size: String,
     #[prop(default="after".into(),into)] text_position: String,
     #[prop(default="start".into(),into)] text_alignment: String,
+    #[prop(optional, into)] radius: String,
     #[prop(optional)] processing: bool,
+    #[prop(optional)] presence_only: bool,
+    #[prop(optional, into)] avatar: Option<ViewFnOnce>,
+    #[prop(optional, into)] presence: Option<ViewFnOnce>,
+    #[prop(optional)] children: Option<Children>,
+    #[prop(optional)] styles: Styles,
 ) -> impl IntoView {
     use c::persona as css;
     let mut vars = String::new();
@@ -352,16 +494,31 @@ pub fn Persona(
             &format!("var(--persona-{key}-{size})"),
         );
     }
-    let avatar_name = name.clone();
-    view! {<div class=css::ROOT style=vars data-size=size.clone() data-text-position=text_position data-text-alignment=text_alignment>
-        <div class=css::AVATAR_WRAPPER>
-            <Avatar name=avatar_name src=src size=size.clone()/>
-            {opt(status).map(|s|view!{<span class=css::PRESENCE role="img" aria-label=s.clone() data-status=s data-processing=flag(processing)></span>})}
+    if !radius.is_empty() && radius != "xl" {
+        set(&mut vars, "--persona-presence-offset", "0px");
+    }
+    let styles = styles.resolve("Persona");
+    let ctx = PersonaContext {
+        name: name.clone(),
+        size: size.clone(),
+        radius,
+        styles: styles.clone(),
+    };
+    let text = [name, secondary, tertiary, quaternary];
+    let has_body = children.is_some() || text.iter().any(|v| !v.is_empty());
+    view! {<Provider value=ctx>
+        <div class=styles.classes("root",&join(&["mantine-focus-auto",css::ROOT])) style=styles.css("root",&vars)
+            data-size=size data-text-position=text_position data-text-alignment=text_alignment data-presence-only=flag(presence_only)>
+            {has_body.then(||view!{<div class=styles.classes("body",css::BODY) style=styles.css("body","")>
+                {children.map(|c|c()).unwrap_or_else(||text.into_iter().enumerate().filter(|(_,s)|!s.is_empty())
+                    .map(|(i,text)|view!{<PersonaText level=i+1 title=text.clone()>{text}</PersonaText>}).collect_view().into_any())}
+            </div>})}
+            {let presence=presence.map(ViewFnOnce::run).unwrap_or_else(||view!{<PersonaPresence presence=status processing/>}.into_any());
+             if presence_only{presence}else{view!{<div class=styles.classes("avatarWrapper",css::AVATAR_WRAPPER) style=styles.css("avatarWrapper","")>
+                {avatar.map(ViewFnOnce::run).unwrap_or_else(||view!{<PersonaAvatar src/>}.into_any())}{presence}
+             </div>}.into_any()}}
         </div>
-        <div class=css::BODY><div class=css::TEXT data-level="1">{name}</div>
-            {opt(secondary).map(|v|view!{<div class=css::TEXT data-level="2">{v}</div>})}
-        </div>
-    </div>}
+    </Provider>}
 }
 
 #[component]
@@ -438,14 +595,33 @@ pub fn Notification(
     </div>}
 }
 
+#[derive(Clone, Default)]
+struct EmptyStateStyles(Styles);
+
+macro_rules! empty_part{
+    ($component:ident,$tag:ident,$key:literal,$class:ident)=>{
+        #[component]
+        pub fn $component(children:Children)->impl IntoView{
+            let styles=use_context::<EmptyStateStyles>().unwrap_or_default().0;
+            view!{<$tag class=styles.classes($key,c::empty_state::$class) style=styles.css($key,"")>{children()}</$tag>}
+        }
+    }
+}
+empty_part!(EmptyStateTitle, div, "title", TITLE);
+empty_part!(EmptyStateDescription, p, "description", DESCRIPTION);
+empty_part!(EmptyStateIndicator, div, "indicator", INDICATOR);
+empty_part!(EmptyStateActions, div, "actions", ACTIONS);
+
 #[component]
 pub fn EmptyState(
     #[prop(default="md".into(),into)] size: String,
     #[prop(default="center".into(),into)] align: String,
+    #[prop(optional, into)] variant: String,
     #[prop(optional, into)] title: String,
     #[prop(optional, into)] description: String,
     #[prop(optional, into)] indicator: Option<ViewFnOnce>,
     #[prop(optional)] children: Option<Children>,
+    #[prop(optional)] styles: Styles,
 ) -> impl IntoView {
     use c::empty_state as css;
     let mut vars = String::new();
@@ -456,14 +632,17 @@ pub fn EmptyState(
             &format!("var(--empty-state-{key}-{size})"),
         );
     }
-    view! {<div class=css::ROOT style=vars data-align=align data-size=size>
-        {indicator.map(|v|view!{<div class=css::INDICATOR>{v.run()}</div>})}
-        <div class=css::BODY>
-            {opt(title).map(|v|view!{<div class=css::TITLE>{v}</div>})}
-            {opt(description).map(|v|view!{<div class=css::DESCRIPTION>{v}</div>})}
-        </div>
-        {children.map(|v|view!{<div class=css::ACTIONS>{v()}</div>})}
-    </div>}
+    let styles = styles.resolve("EmptyState");
+    let ctx = EmptyStateStyles(styles.clone());
+    let has_body = !title.is_empty() || !description.is_empty() || children.is_some();
+    view! {<Provider value=ctx><div class=styles.classes("root",css::ROOT) style=styles.css("root",&vars) data-align=align data-size=size data-variant=opt(variant)>
+        {indicator.map(|v|view!{<EmptyStateIndicator>{v.run()}</EmptyStateIndicator>})}
+        {has_body.then(||view!{<div class=styles.classes("body",css::BODY) style=styles.css("body","")>
+            {opt(title).map(|v|view!{<EmptyStateTitle>{v}</EmptyStateTitle>})}
+            {opt(description).map(|v|view!{<EmptyStateDescription>{v}</EmptyStateDescription>})}
+            {children.map(|v|v())}
+        </div>})}
+    </div></Provider>}
 }
 
 #[component]

@@ -46,3 +46,15 @@ pub use colors::*;
 mod carousel;
 #[cfg(feature = "carousel")]
 pub use carousel::*;
+mod scroll;
+pub use scroll::*;
+mod motion;
+pub use motion::*;
+mod panes;
+pub use panes::*;
+mod hierarchy;
+pub use hierarchy::*;
+mod mentions;
+pub use mentions::*;
+mod tour;
+pub use tour::*;

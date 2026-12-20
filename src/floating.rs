@@ -29,6 +29,8 @@ fn focus_first(root: &Element) {
         dom::focus(&node);
     } else if let Some(el) = focusables(root).first() {
         dom::focus(el);
+    } else if let Ok(Some(item)) = root.query_selector("[role^=menuitem]:not(:disabled)") {
+        dom::focus(&item);
     } else {
         dom::focus(root);
     }
@@ -414,7 +416,15 @@ impl Floating {
                     if e.default_prevented() {
                         return;
                     }
-                    if e.key() == "Escape" && escape {
+                    if e.key() == "Escape"
+                        && b.query_selector("[popover]:popover-open")
+                            .ok()
+                            .flatten()
+                            .is_some()
+                    {
+                        return;
+                    }
+                    if e.key() == "Escape" && escape && !e.is_composing() {
                         e.prevent_default();
                         dismiss.run(());
                         if restore {
@@ -437,8 +447,43 @@ impl Floating {
 
 pub(crate) const FLOAT_CSS: &str = "position:fixed;margin:0;inset:auto;overflow:auto;overscroll-behavior:contain;color:inherit;max-width:calc(100vw - 10px);";
 
+#[derive(Clone, Copy)]
+struct DelayGroup {
+    name: &'static str,
+    open: u64,
+    close: u64,
+    current: StoredValue<Option<RwSignal<bool>>>,
+    time: StoredValue<f64>,
+}
+fn group(name: &'static str) -> Option<DelayGroup> {
+    use_context::<DelayGroup>().filter(|g| g.name == name)
+}
+macro_rules! hover_group {
+    ($name:ident,$kind:literal,$open:expr,$close:expr) => {
+        #[component]
+        pub fn $name(
+            #[prop(default=$open)] open_delay: u64,
+            #[prop(default=$close)] close_delay: u64,
+            children: Children,
+        ) -> impl IntoView {
+            let ctx = DelayGroup {
+                name: $kind,
+                open: open_delay,
+                close: close_delay,
+                current: StoredValue::new(None),
+                time: StoredValue::new(0.),
+            };
+            view! {<Provider value=ctx>{children()}</Provider>}
+        }
+    };
+}
+hover_group!(TooltipGroup, "Tooltip", 0, 0);
+hover_group!(HoverCardGroup, "HoverCard", 0, 150);
+
 #[derive(Clone)]
 struct PopupContext {
+    delay_group: Option<DelayGroup>,
+    parent: Option<StoredValue<PopupContext>>,
     anchor: String,
     panel: String,
     opened: RwSignal<bool>,
@@ -465,13 +510,46 @@ impl PopupContext {
         if self.opened.get_untracked() == next {
             return;
         }
+        if let Some(g) = self.delay_group {
+            if next {
+                if let Some(other) = g.current.get_value()
+                    && other != self.opened
+                {
+                    other.try_set(false);
+                }
+                g.current.set_value(Some(self.opened));
+            } else if g.current.get_value() == Some(self.opened) {
+                g.current.set_value(None);
+                g.time.set_value(js_sys::Date::now());
+            }
+        }
         self.opened.set(next);
         if let Some(f) = self.change {
             f.run(next);
         }
     }
+    fn close_tree(&self) {
+        self.set(false);
+        if let Some(parent) = self.parent {
+            parent.with_value(|ctx| ctx.close_tree());
+        } else if self.config.return_focus
+            && let Some(el) = document().get_element_by_id(&self.anchor)
+        {
+            focus_first(&el);
+        }
+    }
     fn delay(&self, next: bool) {
-        let delay = if next {
+        let delay = if let Some(group) = self.delay_group {
+            if !next {
+                group.close
+            } else if group.current.get_value().is_some()
+                || js_sys::Date::now() - group.time.get_value() < 300.
+            {
+                0
+            } else {
+                group.open
+            }
+        } else if next {
             self.open_delay
         } else {
             self.close_delay
@@ -566,6 +644,12 @@ macro_rules! popup {
                 return_focus,
             };
             let ctx = PopupContext {
+                delay_group: group($kind),
+                parent: if $kind == "Menu" {
+                    use_context::<SubmenuParent>().map(|s| s.0)
+                } else {
+                    None
+                },
                 anchor,
                 panel: id("popup"),
                 opened,
@@ -683,10 +767,16 @@ pub fn PopoverDropdown(children: ChildrenFn) -> impl IntoView {
             on:focusin=move|_|if hover{state.with_value(|ctx|ctx.delay(true));}
             on:focusout=move|_|if hover{state.with_value(|ctx|ctx.delay(false));}
             on:keydown=move|e|if menu{
-                dom::navigate(&e,"[role=menu]","[role^=menuitem]",true,ctx.wrap,false);
+                if e.default_prevented(){return;}
+                let rtl=dom::rtl(&document().document_element().unwrap());
+                if ctx.parent.is_some()&&e.key()==if rtl{"ArrowRight"}else{"ArrowLeft"}{
+                    e.prevent_default();e.stop_propagation();
+                    state.with_value(|s|{s.set(false);if let Some(el)=document().get_element_by_id(&s.anchor){
+                        dom::focus(&el.query_selector("[role=menuitem]").ok().flatten().unwrap_or(el));}});
+                }else{dom::navigate(&e,"[role=menu]","[role^=menuitem]",true,ctx.wrap,false);}
             }>
             {children()}
-            {ctx.arrow.then(||view!{<span class=if tip{tooltip::ARROW}else{popover::ARROW} data-floating-arrow="" aria-hidden="true"></span>})}
+            {ctx.arrow.then(||view!{<FloatingArrow tooltip=tip/>})}
         </div>
     })
     }
@@ -750,6 +840,8 @@ pub fn Tooltip(
         return_focus: false,
     };
     let ctx = PopupContext {
+        delay_group: group("Tooltip"),
+        parent: None,
         anchor,
         panel: id("tooltip"),
         opened,
@@ -802,8 +894,7 @@ pub fn MenuItem(
         aria-checked=move||checked.map(|v|v.get().to_string()) data-disabled=move||flag(disabled.get()) disabled=move||disabled.get()
         on:click=move|_|{
             if close{
-                ctx.set(false);
-                if ctx.config.return_focus&&let Some(el)=document().get_element_by_id(&ctx.anchor){focus_first(&el);}
+                ctx.close_tree();
             }
             if let Some(f)=on_select{f.run(());}
         }>
@@ -816,18 +907,48 @@ pub fn MenuItem(
 
 #[component]
 pub fn MenuCheckboxItem(
+    #[prop(optional, into)] value: Option<String>,
     #[prop(optional)] checked: Option<RwSignal<bool>>,
     #[prop(optional)] default_checked: bool,
     #[prop(optional)] on_change: Option<Callback<bool>>,
     #[prop(optional, into)] disabled: Signal<bool>,
     children: Children,
 ) -> impl IntoView {
+    if let (Some(set), Some(key)) = (use_context::<CheckSet>(), value) {
+        let key = StoredValue::new(key);
+        let checked = Signal::derive(move || set.0.with(|items| items.contains(&key.get_value())));
+        return view! {<MenuItem role="menuitemcheckbox" disabled checked close_menu_on_click=false
+        on_select=Callback::new(move|_|{
+            let value=key.get_value();
+            let next=!checked.get_untracked();
+            set.0.update(|items|if next{items.push(value)}else{items.retain(|v|v!=&value)});
+            if let Some(cb)=set.1{cb.run(set.0.get_untracked());}
+            if let Some(f)=on_change{f.run(next);}
+        })>{children()}</MenuItem>}
+        .into_any();
+    }
     let checked = checked.unwrap_or_else(|| RwSignal::new(default_checked));
     view! {<MenuItem role="menuitemcheckbox" disabled checked=Signal::from(checked) close_menu_on_click=false
     on_select=Callback::new(move|_|{
         checked.update(|v| *v = !*v);
         if let Some(f)=on_change{f.run(checked.get_untracked());}
-    })>{children()}</MenuItem>}
+    })>{children()}</MenuItem>}.into_any()
+}
+
+#[derive(Clone, Copy)]
+struct CheckSet(RwSignal<Vec<String>>, Option<Callback<Vec<String>>>);
+#[component]
+pub fn MenuCheckboxGroup(
+    #[prop(optional)] value: Option<RwSignal<Vec<String>>>,
+    #[prop(optional)] default_value: Vec<String>,
+    #[prop(optional)] on_change: Option<Callback<Vec<String>>>,
+    children: Children,
+) -> impl IntoView {
+    let set = CheckSet(
+        value.unwrap_or_else(|| RwSignal::new(default_value)),
+        on_change,
+    );
+    view! {<div role="group"><Provider value=set>{children()}</Provider></div>}
 }
 
 #[derive(Clone, Copy)]
@@ -881,11 +1002,253 @@ pub fn MenuSearch(
 }
 
 #[component]
-pub fn Menubar(#[prop(optional)] styles: Styles, children: Children) -> impl IntoView {
-    view! {<div role="menubar" class=styles.classes("root",menubar::ROOT) style=styles.css("root","")
-        on:keydown=move|e|dom::navigate(&e,"[role=menubar]","[data-menubar-target]",false,true,false)>
+pub fn FloatingArrow(
+    #[prop(optional)] tooltip: bool,
+    #[prop(default = 7.)] size: f64,
+    #[prop(optional, into)] radius: String,
+    #[prop(optional)] styles: Styles,
+) -> impl IntoView {
+    let vars = format!(
+        "width:{size}px;height:{size}px;border-radius:{}",
+        crate::radius(&radius)
+    );
+    view! {<span class=styles.classes("arrow",if tooltip{tooltip::ARROW}else{popover::ARROW}) style=styles.css("arrow",&vars)
+    data-floating-arrow="" aria-hidden="true"></span>}
+}
+
+#[component]
+pub fn PopoverContextMenu(
+    #[prop(optional, into)] disabled: Signal<bool>,
+    #[prop(default = 500)] long_press_delay: u64,
+    children: Children,
+) -> impl IntoView {
+    let ctx = expect_context::<PopupContext>();
+    let point = NodeRef::<leptos::html::Span>::new();
+    let token = StoredValue::new(0usize);
+    let cancel = move || token.update_value(|n| *n += 1);
+    let key = StoredValue::new(ctx);
+    let show = move |x: i32, y: i32| {
+        if disabled.get_untracked() {
+            return;
+        }
+        if let Some(el) = point.get_untracked() {
+            let style = web_sys::HtmlElement::style(&el);
+            let _ = style.set_property("left", &format!("{x}px"));
+            let _ = style.set_property("top", &format!("{y}px"));
+            key.with_value(|ctx| {
+                ctx.set(true);
+                if let Some(panel) = document().get_element_by_id(&ctx.panel) {
+                    ctx.config.place(&el, panel.unchecked_ref());
+                }
+                if ctx.menu() {
+                    ctx.focus_item(false);
+                }
+            });
+        }
+    };
+    view! {<span style="display:contents" on:contextmenu=move|e|{
+        if !disabled.get_untracked()&&!key.with_value(|s|s.disabled.get_untracked()){
+            e.prevent_default();cancel();show(e.client_x(),e.client_y());
+        }
+    } on:pointerdown=move|e|{
+        if e.pointer_type()!="touch"{return;}
+        let (x,y)=(e.client_x(),e.client_y());
+        cancel();let id=token.get_value();
+        set_timeout(move||if token.try_get_value()==Some(id){show(x,y)},Duration::from_millis(long_press_delay));
+    } on:pointermove=move|_|cancel() on:pointerup=move|_|cancel() on:pointercancel=move|_|cancel()
+        on:keydown=move|e|if e.key()=="ContextMenu"||e.key()=="F10"&&e.shift_key(){
+            e.prevent_default();
+            let r=event_target::<Element>(&e).get_bounding_client_rect();show(r.left() as i32,r.bottom() as i32);
+        }>
         {children()}
+        <span id=key.with_value(|s|s.anchor.clone()) node_ref=point aria-hidden="true" style="position:fixed;pointer-events:none;width:0;height:0"></span>
+    </span>}
+}
+pub use PopoverContextMenu as MenuContextMenu;
+pub use PopoverContextMenuProps as MenuContextMenuProps;
+
+#[component]
+pub fn TooltipFloating(
+    #[prop(into)] label: Signal<String>,
+    #[prop(optional, into)] disabled: Signal<bool>,
+    #[prop(default = 10.)] offset: f64,
+    #[prop(default = "right")] position: &'static str,
+    #[prop(optional, into)] color: String,
+    #[prop(optional, into)] radius: String,
+    #[prop(default = 300)] z_index: i32,
+    #[prop(optional)] styles: Styles,
+    children: Children,
+) -> impl IntoView {
+    let opened = RwSignal::new(false);
+    let anchor = id("cursor");
+    let panel = id("floating-tooltip");
+    let node = NodeRef::new();
+    let mut config = Floating::at(anchor.clone(), position);
+    config.offset = offset;
+    config.width = "max-content".into();
+    config.max_height = f64::INFINITY;
+    config.clone().attach(
+        node,
+        opened.into(),
+        Callback::new(move |_| opened.set(false)),
+    );
+    let cursor = NodeRef::<leptos::html::Span>::new();
+    let track = move |e: web_sys::PointerEvent| {
+        if disabled.get_untracked() || e.pointer_type() == "touch" {
+            return;
+        }
+        if let Some(target) = cursor.get_untracked() {
+            let style = web_sys::HtmlElement::style(&target);
+            let _ = style.set_property("left", &format!("{}px", e.client_x()));
+            let _ = style.set_property("top", &format!("{}px", e.client_y()));
+            if let Some(el) = node.get_untracked() {
+                config.place(&target, &el);
+            }
+            if !opened.get_untracked() {
+                opened.set(true);
+            }
+        }
+    };
+    let mut vars = format!(
+        "{FLOAT_CSS}z-index:{z_index};pointer-events:none;border:0;padding:calc(var(--mantine-spacing-xs) / 2) var(--mantine-spacing-xs);"
+    );
+    set(&mut vars, "--tooltip-radius", &crate::radius(&radius));
+    if !color.is_empty() {
+        let colors = use_theme().variant(&color, "filled", None);
+        set(&mut vars, "--tooltip-bg", &colors.background);
+        set(&mut vars, "--tooltip-color", &colors.color);
+    }
+    view! {<span style="display:inline-flex" on:pointerenter=track.clone() on:pointermove=track on:pointerleave=move|_|opened.set(false)
+        aria-describedby=panel.clone()>{children()}</span>
+        <span node_ref=cursor id=anchor aria-hidden="true" style="position:fixed;width:0;height:0;pointer-events:none"></span>
+        {move||(opened.get()&&!disabled.get()).then(||view!{
+            <div node_ref=node id=panel.clone() popover="manual" role="tooltip" class=styles.classes("tooltip",tooltip::TOOLTIP)
+                style=styles.css("tooltip",&vars)>{move||label.get()}</div>
+        })}
+    }
+}
+
+#[derive(Clone, Copy)]
+struct SubmenuParent(StoredValue<PopupContext>);
+#[component]
+pub fn MenuSub(
+    #[prop(optional)] opened: Option<RwSignal<bool>>,
+    #[prop(optional)] on_change: Option<Callback<bool>>,
+    #[prop(default = "right-start")] position: &'static str,
+    #[prop(default = 0.)] offset: f64,
+    #[prop(optional, into)] width: String,
+    #[prop(optional)] open_delay: u64,
+    #[prop(default = 150)] close_delay: u64,
+    #[prop(optional, into)] disabled: Signal<bool>,
+    children: Children,
+) -> impl IntoView {
+    let parent = expect_context::<PopupContext>();
+    let parent = SubmenuParent(StoredValue::new(parent));
+    let opened = opened.unwrap_or_else(|| RwSignal::new(false));
+    let change = Callback::new(move |v| {
+        if let Some(cb) = on_change {
+            cb.run(v);
+        }
+    });
+    view! {<Provider value=parent><Menu opened on_change=change width position offset hover=true disabled open_delay close_delay
+    trap_focus=false return_focus=true>{children()}</Menu></Provider>}
+}
+#[component]
+pub fn MenuSubTarget(children: Children) -> impl IntoView {
+    let ctx = expect_context::<PopupContext>();
+    let key = StoredValue::new(ctx.clone());
+    view! {<div style="display:block" id=ctx.anchor on:pointerenter=move|_|key.with_value(|ctx|ctx.delay(true))
+    on:pointerleave=move|_|key.with_value(|ctx|ctx.delay(false)) on:click=move|_|key.with_value(|ctx|{ctx.set(true);ctx.focus_item(false);})
+    on:keydown=move|e|{
+        if e.key()==if dom::rtl(&document().document_element().unwrap()){"ArrowLeft"}else{"ArrowRight"}{
+            e.prevent_default();e.stop_propagation();
+            key.with_value(|ctx|{ctx.set(true);ctx.focus_item(false);});
+        }
+    }>{children()}</div>}
+}
+#[component]
+pub fn MenuSubItem(
+    #[prop(optional, into)] disabled: Signal<bool>,
+    #[prop(optional, into)] color: String,
+    #[prop(optional, into)] left_section: Option<ViewFnOnce>,
+    #[prop(optional, into)] right_section: Option<ViewFnOnce>,
+    children: Children,
+) -> impl IntoView {
+    let ctx = expect_context::<PopupContext>();
+    let opened = ctx.opened;
+    let left = move || left_section.map(ViewFnOnce::run);
+    let right = move || {
+        right_section.map(ViewFnOnce::run).unwrap_or_else(||view!{
+        <svg class=menu::CHEVRON viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4L10 8L6 12" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
+    }.into_any())
+    };
+    view! {<MenuItem disabled color left_section=left right_section=right close_menu_on_click=false
+    attr:aria-haspopup="menu" attr:aria-expanded=move||opened.get().to_string() attr:aria-controls=ctx.panel>{children()}</MenuItem>}
+}
+pub use PopoverDropdown as MenuSubDropdown;
+pub use PopoverDropdown as MenubarDropdown;
+pub use PopoverDropdownProps as MenuSubDropdownProps;
+pub use PopoverDropdownProps as MenubarDropdownProps;
+
+#[derive(Clone, Copy)]
+struct Bar {
+    active: RwSignal<Option<RwSignal<bool>>>,
+    focus: RwSignal<Option<RwSignal<bool>>>,
+    position: &'static str,
+    wrap: bool,
+}
+#[component]
+pub fn Menubar(
+    #[prop(optional)] styles: Styles,
+    #[prop(default = "bottom-start")] position: &'static str,
+    #[prop(default = true)] wrap: bool,
+    children: Children,
+) -> impl IntoView {
+    let bar = Bar {
+        active: RwSignal::new(None),
+        focus: RwSignal::new(None),
+        position,
+        wrap,
+    };
+    view! {<div role="menubar" class=styles.classes("root",menubar::ROOT) style=styles.css("root","")
+        on:keydown=move|e:web_sys::KeyboardEvent|{
+            if e.default_prevented(){return;}
+            if matches!(e.key().as_str(),"ArrowLeft"|"ArrowRight"|"Home"|"End"){
+                if let Some(t)=e.target().and_then(|v|v.dyn_into::<Element>().ok())
+                    &&let Ok(Some(root))=t.closest("[role=menu]")&&let Some(id)=root.get_attribute("aria-labelledby")
+                    &&let Some(item)=document().get_element_by_id(&id){
+                        dom::navigate_from(&e,&item,"[role=menubar]","[data-menubar-target]",false,wrap,false);
+                    }else{dom::navigate(&e,"[role=menubar]","[data-menubar-target]",false,wrap,false);}
+            }
+        }>
+        <Provider value=bar>{children()}</Provider>
     </div>}
+}
+#[component]
+pub fn MenubarMenu(
+    #[prop(optional, into)] width: String,
+    #[prop(optional)] on_change: Option<Callback<bool>>,
+    #[prop(optional)] styles: Styles,
+    children: Children,
+) -> impl IntoView {
+    let bar = expect_context::<Bar>();
+    let opened = RwSignal::new(false);
+    let change = Callback::new(move |next| {
+        if next {
+            if let Some(old) = bar.active.get_untracked()
+                && old != opened
+            {
+                old.try_set(false);
+            }
+            bar.active.set(Some(opened));
+        } else if bar.active.get_untracked() == Some(opened) {
+            bar.active.set(None);
+        }
+        if let Some(f) = on_change {
+            f.run(next);
+        }
+    });
+    view! {<Menu opened on_change=change width styles trap_focus=false position=bar.position wrap=bar.wrap>{children()}</Menu>}
 }
 #[component]
 pub fn MenubarTarget(
@@ -894,8 +1257,29 @@ pub fn MenubarTarget(
 ) -> impl IntoView {
     let ctx = expect_context::<PopupContext>();
     let opened = ctx.opened;
-    view! {<button id=ctx.anchor.clone() role="menuitem" type="button" class=join(&["mantine-focus-auto",menubar::TARGET,unstyled_button::ROOT])
+    let bar = use_context::<Bar>();
+    if let Some(bar) = bar
+        && bar.focus.get_untracked().is_none()
+        && !disabled.get_untracked()
+    {
+        bar.focus.set(Some(opened));
+    }
+    let key = StoredValue::new(ctx);
+    let focus = move || {
+        if let Some(bar) = bar {
+            bar.focus.set(Some(opened));
+            if bar.active.get_untracked().is_some() && !opened.get_untracked() {
+                key.with_value(|ctx| ctx.set(true));
+            }
+        }
+    };
+    view! {<button id=key.with_value(|s|s.anchor.clone()) role="menuitem" type="button" class=join(&["mantine-focus-auto",menubar::TARGET,unstyled_button::ROOT])
     data-menubar-target="" data-active=move||flag(opened.get()) disabled=move||disabled.get() aria-haspopup="menu"
-    aria-controls=ctx.panel.clone() aria-expanded=move||opened.get().to_string()
-    on:click=move|_|ctx.set(!opened.get_untracked())>{children()}</button>}
+    aria-controls=key.with_value(|s|s.panel.clone()) aria-expanded=move||opened.get().to_string()
+    tabindex=move||if bar.is_none_or(|bar|bar.focus.get()==Some(opened)){0}else{-1}
+    on:focus=move|_|focus() on:pointerenter=move|_|if bar.is_some_and(|b|b.active.get_untracked().is_some()){focus();}
+    on:keydown=move|e|if matches!(e.key().as_str(),"ArrowUp"|"ArrowDown"){
+        e.prevent_default();key.with_value(|ctx|{ctx.set(true);ctx.focus_item(e.key()=="ArrowUp");});
+    }
+    on:click=move|_|key.with_value(|ctx|ctx.set(!opened.get_untracked()))>{children()}</button>}
 }

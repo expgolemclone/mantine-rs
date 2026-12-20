@@ -4,6 +4,7 @@ import { flushSync } from 'react-dom';
 import * as M from '@mantine/core';
 import { Carousel } from '@mantine/carousel';
 
+const folders = [{ value: 'branch', label: 'Animals', children: [{ value: 'leaf', label: 'Lynx' }, { value: 'second', label: 'Owl' }] }];
 const data = [
   { value: 'a', label: 'Folder', children: [{ value: 'b', label: 'First' }, { value: 'c', label: 'Second' }] },
   { value: 'd', label: 'Other' },
@@ -98,6 +99,23 @@ export function reference(element, scheme) {
       <div><M.ColorPicker format="hexa" defaultValue="#228be6" swatches={['#f00','#0f0']}/></div>
       <div><M.ColorInput label="Color" defaultValue="#228be6"/></div>
       <div><Carousel withIndicators><Carousel.Slide>One</Carousel.Slide><Carousel.Slide>Two</Carousel.Slide><Carousel.Slide>Three</Carousel.Slide></Carousel></div>
+      <div><M.ScrollArea h={80}><div style={{height:280}}>Test</div></M.ScrollArea></div>
+      <div><M.ScrollArea.Autosize mah={80}>Small</M.ScrollArea.Autosize></div>
+      <div><M.Scroller>Content</M.Scroller></div>
+      <div><M.Marquee repeat={2}>Sample</M.Marquee></div>
+      <div><M.Tilt withGlare><M.Tilt.Layer>Layer</M.Tilt.Layer></M.Tilt></div>
+      <div><M.OverflowList data={["One","Two","Three"]} maxVisibleItems={2} renderItem={v=><span>{v}</span>} renderOverflow={v=><button>{v.length}</button>}/></div>
+      <div><M.Splitter><M.Splitter.Pane defaultSize={40} min={20}>Left</M.Splitter.Pane><M.Splitter.Pane defaultSize={60}>Right</M.Splitter.Pane></M.Splitter></div>
+      <div><M.FloatingWindow withinPortal={false} dimensions={{initialWidth:200,initialHeight:80}} withBorder>Window<M.FloatingWindow.ResizeHandle/></M.FloatingWindow></div>
+      <div><M.TreeSelect data={folders} label="Folder" defaultValue="leaf"/></div>
+      <div><M.Cascader data={folders} label="Destination"/></div>
+      <div><M.Mentions label="Chat" defaultValue="Hello @[Ada](1)" name="chat"><M.Mention trigger="@" data={[{id:"1",display:"Ada"},{id:"2",display:"Alice"}]}/></M.Mentions></div>
+      <div><M.Mentions singleLine placeholder="Write here"/></div>
+      <div><M.Button>Start</M.Button><M.Tour active={false} withinPortal={false}><M.Tour.Step title="Welcome">First step</M.Tour.Step><M.Tour.Step title="Finish" target="#react .mantine-Toggle-root">Last step</M.Tour.Step></M.Tour></div>
+      <div><M.Persona name="Ada Byron" secondaryText="Writer" presence="available"/></div>
+      <div><M.EmptyState title="Empty" description="Note" icon="!"><M.EmptyState.Actions>Actions</M.EmptyState.Actions></M.EmptyState></div>
+      <div><M.InputLabel required size="md">Subject</M.InputLabel><M.InputDescription>Note</M.InputDescription><M.InputError size="sm">Oops</M.InputError><M.InputSuccess>Great</M.InputSuccess><M.InputPlaceholder>Hint</M.InputPlaceholder><M.InputClearButton/></div>
+      <div><M.Toolbar><M.Toolbar.ToggleGroup type="single"><M.Toolbar.ToggleItem value="a">A</M.Toolbar.ToggleItem><M.Toolbar.ToggleItem value="b">B</M.Toolbar.ToggleItem></M.Toolbar.ToggleGroup></M.Toolbar></div>
     </M.MantineProvider>
   ));
 }

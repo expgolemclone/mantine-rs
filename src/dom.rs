@@ -67,6 +67,18 @@ pub(crate) fn navigate(
     let Some(elem) = event.target().and_then(|t| t.dyn_into::<Element>().ok()) else {
         return;
     };
+    navigate_from(event, &elem, container, item, vertical, wrap, activate);
+}
+
+pub(crate) fn navigate_from(
+    event: &web_sys::KeyboardEvent,
+    elem: &Element,
+    container: &str,
+    item: &str,
+    vertical: bool,
+    wrap: bool,
+    activate: bool,
+) {
     let Ok(Some(root)) = elem.closest(container) else {
         return;
     };

@@ -653,3 +653,105 @@ pub fn ComboboxChevron(#[prop(default="sm".into(),into)] size: String) -> impl I
         <path d=CHEVRON_PATH fill="currentColor" fill-rule="evenodd" clip-rule="evenodd"/>
     </svg>}
 }
+
+#[component]
+pub fn InputLabel(
+    #[prop(optional, into)] html_for: String,
+    #[prop(optional, into)] size: String,
+    #[prop(optional)] required: bool,
+    #[prop(optional)] styles: Styles,
+    children: Children,
+) -> impl IntoView {
+    let mut vars = String::new();
+    set(&mut vars, "--input-label-size", &font_size(&size));
+    let field = Field {
+        styles,
+        ..Default::default()
+    };
+    view! {<label for=opt(html_for) class=field.class("label",css::LABEL) data-size=opt(size)
+        style=field.styles.css("label",&vars) data-required=flag(required)>
+        {children()}{required.then(||view!{<span class=field.class("required",css::REQUIRED) aria-hidden="true">" *"</span>})}
+    </label>}
+}
+
+macro_rules! input_message {
+    ($component:ident,$part:literal,$class:ident)=>{
+        #[component]
+        pub fn $component(
+            #[prop(optional,into)] size:String,
+            #[prop(optional)] styles:Styles,
+            children:Children,
+        )->impl IntoView{
+            let field=Field{styles,..Default::default()};
+            let vars=if size.is_empty(){String::new()}else{format!("--input-{}-size:calc({} - {});",$part,font_size(&size),rem(2.))};
+            view!{<p class=field.class($part,css::$class) style=field.styles.css($part,&vars) data-size=opt(size)>{children()}</p>}
+        }
+    }
+}
+input_message!(InputDescription, "description", DESCRIPTION);
+input_message!(InputError, "error", ERROR);
+input_message!(InputSuccess, "success", SUCCESS);
+
+#[component]
+pub fn InputPlaceholder(#[prop(optional)] styles: Styles, children: Children) -> impl IntoView {
+    view! {<span class=styles.classes("placeholder",&css::PLACEHOLDER.replace("mantine-Input-","mantine-InputPlaceholder-"))
+    style=styles.css("placeholder","")>{children()}</span>}
+}
+
+#[component]
+pub fn InputClearButton(
+    #[prop(default="sm".into(),into)] size: String,
+    #[prop(default="Clear".into(),into)] aria_label: String,
+    #[prop(optional, into)] disabled: Signal<bool>,
+    #[prop(optional)] on_clear: Option<Callback<()>>,
+    #[prop(optional)] styles: Styles,
+) -> impl IntoView {
+    let mut styles = styles.resolve("InputClearButton");
+    let value = styles.css("root", "pointer-events:all;background:var(--input-bg)");
+    styles = styles.style("root", value);
+    view! {<CloseButton variant="transparent" size styles disabled attr:aria-label=aria_label
+    on:mousedown=move|e|e.prevent_default() on:click=move|_|if let Some(f)=on_clear{f.run(())}/>}
+}
+
+#[component]
+pub fn InputClearSection(
+    #[prop(into)] clearable: Signal<bool>,
+    #[prop(into)] clear_section: ViewFn,
+    #[prop(optional, into)] right_section: Option<ViewFn>,
+    #[prop(optional, into)] default_right_section: Option<ViewFn>,
+    #[prop(default = "sm")] size: &'static str,
+    #[prop(default = "both")] mode: &'static str,
+) -> impl IntoView {
+    let gap = match size {
+        "xs" => 7,
+        "md" => 10,
+        "lg" => 12,
+        "xl" => 15,
+        _ => 8,
+    };
+    move || {
+        let clear = clearable.get() && mode != "rightSection";
+        let right = if mode == "clear" {
+            None
+        } else {
+            right_section.as_ref()
+        }
+        .or(default_right_section.as_ref());
+        if clear
+            && mode == "both"
+            && let Some(right) = right
+        {
+            view! {<div data-combined-clear-section="true"
+                style=format!("display:flex;gap:2px;align-items:center;padding-inline-end:{gap}px")>
+                {clear_section.run()}{right.run()}
+            </div>}
+            .into_any()
+        } else if clear {
+            clear_section.run()
+        } else if let Some(right) = right {
+            right.run()
+        } else {
+            ().into_any()
+        }
+    }
+}

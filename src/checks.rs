@@ -219,6 +219,26 @@ pub(crate) fn checkmark(class: String, indeterminate: Signal<bool>) -> AnyView {
             fill="currentColor" fill-rule="evenodd" clip-rule="evenodd"/>
     </svg>}.into_any()
 }
+#[component]
+pub fn CheckIcon(
+    #[prop(optional, into)] indeterminate: Signal<bool>,
+    #[prop(optional, into)] class: String,
+) -> impl IntoView {
+    checkmark(
+        if class.is_empty() {
+            "mantine-CheckIcon-root".into()
+        } else {
+            class
+        },
+        indeterminate,
+    )
+}
+
+#[component]
+pub fn RadioIcon(#[prop(optional, into)] class: String) -> impl IntoView {
+    radio_icon(class)
+}
+
 fn radio_icon(class: String) -> AnyView {
     view! {<svg viewBox="0 0 5 5" fill="none" aria-hidden="true" class=class>
         <circle cx=2.5 cy=2.5 r=2.5 fill="currentColor"/>

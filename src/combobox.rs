@@ -15,6 +15,7 @@ pub struct ComboboxStore {
     pub selected: RwSignal<Option<String>>,
     target: StoredValue<String>,
     list: StoredValue<String>,
+    width: StoredValue<String>,
     wrap: bool,
     change: Option<Callback<bool>>,
 }
@@ -25,6 +26,7 @@ impl ComboboxStore {
             selected: RwSignal::new(None),
             target: StoredValue::new(id("target")),
             list: StoredValue::new(id("options")),
+            width: StoredValue::new("target".to_string()),
             wrap: true,
             change: None,
         }
@@ -52,6 +54,9 @@ impl ComboboxStore {
         } else {
             self.open()
         }
+    }
+    pub fn set_dropdown_width(self, width: impl Into<String>) {
+        self.width.set_value(width.into());
     }
     pub fn set_target_id(self, target: impl Into<String>) {
         self.target.set_value(target.into());
@@ -253,6 +258,7 @@ pub(crate) fn dropdown(
 ) -> AnyView {
     let node = NodeRef::<leptos::html::Div>::new();
     let mut config = Floating::at(store.target_id(), position);
+    config.width = store.width.get_value();
     config.max_height = max_height;
     config.attach(
         node,
@@ -800,13 +806,76 @@ impl Pick {
         let input = field.wrap(control, left.map(|v| v.run()), right, many, !editable);
         let label = field.label.clone();
         let styles = field.styles.clone();
+        let floating = ChoiceList {
+            store,
+            position,
+            max_height,
+            size,
+            styles,
+            options: options.into(),
+            no_match,
+            option,
+            check,
+            aligned,
+            reverse,
+            many,
+            label,
+            select: Callback::new(select),
+            matches: Callback::new(move |key: String| binding.matches(&key)),
+        }
+        .into_view();
+        view!{
+            {input}
+            {(!auto).then(||view!{<input type="hidden" name=opt(name) value=move||binding.hidden() disabled=move||disabled.get()/>})}
+            {floating}
+        }.into_any()
+    }
+}
+
+struct ChoiceList {
+    store: ComboboxStore,
+    position: &'static str,
+    max_height: f64,
+    size: String,
+    styles: Styles,
+    options: Signal<Vec<Choice>>,
+    no_match: String,
+    option: Option<Callback<(Choice, bool), AnyView>>,
+    check: bool,
+    aligned: bool,
+    reverse: bool,
+    many: bool,
+    label: String,
+    select: Callback<String>,
+    matches: Callback<String, bool>,
+}
+impl ChoiceList {
+    fn into_view(self) -> AnyView {
+        let Self {
+            store,
+            position,
+            max_height,
+            size,
+            styles,
+            options,
+            no_match,
+            option,
+            check,
+            aligned,
+            reverse,
+            many,
+            label,
+            select,
+            matches,
+        } = self;
         let box_class = styles.classes("options", css::OPTIONS);
-        let floating = dropdown(
+        let list = store.list_id();
+        dropdown(
             store,
             position,
             max_height,
             &size,
-            &field.styles,
+            &styles.clone(),
             move || {
                 let styles = styles.clone();
                 let no_match = no_match.clone();
@@ -823,7 +892,7 @@ impl Pick {
                     }else{None};
                     let id=StoredValue::new(id("option"));
                     let value=StoredValue::new(item.value.clone());
-                    let picked=move||value.with_value(|key|binding.matches(key));
+                    let picked=move||value.with_value(|key|matches.run(key.clone()));
                     let disabled=item.disabled;
                     let selected=move||store.selected.with(|v|flag(v.as_ref()==Some(&id.get_value())));
                     let label=if let Some(f)=option{(move||f.run((item.clone(),picked()))).into_any()}
@@ -838,7 +907,7 @@ impl Pick {
                             style=styles.css("option","") role="option" data-combobox-option="" data-reverse=flag(reverse)
                             data-combobox-selected=selected data-combobox-disabled=flag(disabled) aria-disabled=flag(disabled)
                             data-combobox-active=move||flag(picked()) aria-selected=move||picked().to_string()
-                            on:click=move|_|if !disabled{select(value.get_value());}>
+                            on:click=move|_|if !disabled{select.run(value.get_value());}>
                             {before}{after}
                         </div>
                     }
@@ -848,13 +917,120 @@ impl Pick {
                 aria-label=opt(label.clone()) aria-multiselectable=flag(many)>{items}</div>}
                 .into_any()
             },
-        );
-        view!{
-            {input}
-            {(!auto).then(||view!{<input type="hidden" name=opt(name) value=move||binding.hidden() disabled=move||disabled.get()/>})}
-            {floating}
-        }.into_any()
+        )
     }
+}
+
+#[component]
+pub fn OptionsDropdown(
+    #[prop(into)] data: Signal<Vec<Choice>>,
+    #[prop(optional, into)] value: Signal<Vec<String>>,
+    #[prop(optional, into)] search: Signal<String>,
+    #[prop(optional)] multiple: bool,
+    #[prop(default = true)] with_check_icon: bool,
+    #[prop(optional)] align_check_icon: bool,
+    #[prop(default = "left")] check_icon_position: &'static str,
+    #[prop(optional, into)] label: String,
+    #[prop(optional, into)] nothing_found_message: String,
+    #[prop(optional)] render_option: Option<Callback<(Choice, bool), AnyView>>,
+    #[prop(default=usize::MAX)] limit: usize,
+    #[prop(optional)] hide_picked_options: bool,
+) -> impl IntoView {
+    let ctx = expect_context::<ComboContext>();
+    let options = Signal::derive(move || {
+        let q = search.with(|s| s.trim().to_lowercase());
+        data.with(|options| {
+            options
+                .iter()
+                .filter(|item| {
+                    (!hide_picked_options || !value.with(|v| v.contains(&item.value)))
+                        && (q.is_empty() || item.label.to_lowercase().contains(&q))
+                })
+                .take(limit)
+                .cloned()
+                .collect()
+        })
+    });
+    ChoiceList {
+        store: ctx.store,
+        position: ctx.position,
+        max_height: ctx.height,
+        size: ctx.size,
+        styles: ctx.styles,
+        options,
+        no_match: nothing_found_message,
+        option: render_option,
+        check: with_check_icon,
+        aligned: align_check_icon,
+        reverse: check_icon_position == "right",
+        many: multiple,
+        label,
+        select: Callback::new(move |key| {
+            if let Some(f) = ctx.submit {
+                f.run(key);
+            }
+        }),
+        matches: Callback::new(move |key| value.with(|v| v.contains(&key))),
+    }
+    .into_view()
+}
+
+#[component]
+pub fn ComboboxDropdownTarget(children: Children) -> impl IntoView {
+    let store = expect_context::<ComboContext>().store;
+    view! {<div id=store.target_id()>{children()}</div>}
+}
+pub use ComboboxDropdownTarget as ComboboxPopoverTarget;
+pub use ComboboxDropdownTargetProps as ComboboxPopoverTargetProps;
+
+#[component]
+pub fn ComboboxEventsTarget(
+    #[prop(optional)] editable: bool,
+    #[prop(optional, into)] disabled: Signal<bool>,
+    children: Children,
+) -> impl IntoView {
+    let store = expect_context::<ComboContext>().store;
+    let node = NodeRef::<leptos::html::Div>::new();
+    Effect::new(move |_| {
+        let Some(el) = node.get().and_then(|n| n.first_element_child()) else {
+            return;
+        };
+        let _ = el.set_attribute("role", "combobox");
+        let _ = el.set_attribute(
+            "aria-expanded",
+            if store.opened.get() { "true" } else { "false" },
+        );
+        let _ = el.set_attribute("aria-controls", &store.list_id());
+        let _ = el.set_attribute("aria-haspopup", "listbox");
+        if let Some(id) = store.selected.get() {
+            let _ = el.set_attribute("aria-activedescendant", &id);
+        } else {
+            let _ = el.remove_attribute("aria-activedescendant");
+        }
+    });
+    view! {<div node_ref=node style="display:contents" on:keydown=move|e:KeyboardEvent|{
+        if !disabled.get_untracked()&&!e.default_prevented(){store.handle_key(&e,editable);}
+    }>{children()}</div>}
+}
+
+#[component]
+pub fn ComboboxClearButton(
+    on_clear: Callback<()>,
+    #[prop(default="sm".into(),into)] size: String,
+    #[prop(default="Clear".into(),into)] aria_label: String,
+    #[prop(optional)] styles: Styles,
+) -> impl IntoView {
+    view! {<crate::InputClearButton on_clear size aria_label styles attr:tabindex="-1"/>}
+}
+
+#[component]
+pub fn ComboboxHiddenInput(
+    #[prop(into)] name: String,
+    #[prop(into)] value: Signal<Vec<String>>,
+    #[prop(default=",".into(),into)] values_divider: String,
+    #[prop(optional, into)] disabled: Signal<bool>,
+) -> impl IntoView {
+    view! {<input type="hidden" name=name value=move||value.with(|v|v.join(&values_divider)) disabled=move||disabled.get()/>}
 }
 
 macro_rules! picker {

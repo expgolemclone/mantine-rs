@@ -9,6 +9,7 @@ use web_sys::HtmlDialogElement;
 
 #[component]
 pub fn Paper(
+    #[prop(optional)] node_ref: Option<NodeRef<leptos::html::Div>>,
     #[prop(optional, into)] padding: String,
     #[prop(optional, into)] radius: String,
     #[prop(optional, into)] shadow: String,
@@ -25,7 +26,7 @@ pub fn Paper(
         &size_var("mantine-shadow", &shadow),
     );
     set(&mut css, "padding", &spacing(&padding));
-    view! {<div class=styles.classes("root",classes::paper::ROOT) style=styles.css("root",&css) data-with-border=flag(with_border)>{children()}</div>}
+    view! {<div node_ref=node_ref.unwrap_or_default() class=styles.classes("root",classes::paper::ROOT) style=styles.css("root",&css) data-with-border=flag(with_border)>{children()}</div>}
 }
 
 #[component]
@@ -111,7 +112,207 @@ fn reduced_motion() -> bool {
         .is_some_and(|v| v.matches())
 }
 
+#[derive(Clone, Copy, Debug)]
+pub struct SurfaceStack {
+    pub stack: RwSignal<Vec<String>>,
+}
+impl Default for SurfaceStack {
+    fn default() -> Self {
+        Self {
+            stack: RwSignal::new(Vec::new()),
+        }
+    }
+}
+impl SurfaceStack {
+    pub fn open(self, key: impl Into<String>) {
+        let key = key.into();
+        self.stack.update(|stack| {
+            stack.retain(|s| s != &key);
+            stack.push(key);
+        });
+    }
+    pub fn close(self, key: &str) {
+        self.stack.try_update(|items| items.retain(|s| s != key));
+    }
+    pub fn toggle(self, key: impl Into<String>) {
+        let key = key.into();
+        if self.stack.with_untracked(|v| v.contains(&key)) {
+            self.close(&key);
+        } else {
+            self.open(key);
+        }
+    }
+    pub fn close_all(self) {
+        self.stack.set(Vec::new());
+    }
+    pub fn opened(self, key: impl Into<String>) -> Signal<bool> {
+        let key = key.into();
+        Signal::derive(move || self.stack.with(|s| s.contains(&key)))
+    }
+    pub fn on_close(self, key: impl Into<String>) -> Callback<()> {
+        let key = key.into();
+        Callback::new(move |_| self.close(&key))
+    }
+    pub fn current(self) -> Option<String> {
+        self.stack.with(|s| s.last().cloned())
+    }
+}
+pub fn use_modals_stack() -> SurfaceStack {
+    SurfaceStack::default()
+}
+pub use use_modals_stack as use_drawers_stack;
+
+#[derive(Clone, Copy)]
+struct MountedStack(SurfaceStack);
+#[component]
+pub fn ModalStack(children: Children) -> impl IntoView {
+    view! {<leptos::context::Provider value=MountedStack(SurfaceStack::default())>{children()}</leptos::context::Provider>}
+}
+pub use ModalStack as DrawerStack;
+pub use ModalStackProps as DrawerStackProps;
+
+#[derive(Clone)]
+struct SurfaceParts {
+    name: &'static str,
+    inner: &'static str,
+    content: &'static str,
+    header: &'static str,
+    styles: Styles,
+    active: RwSignal<bool>,
+    top: Signal<bool>,
+    title_id: String,
+    body_id: String,
+    title: RwSignal<bool>,
+    body: RwSignal<bool>,
+    close: Callback<()>,
+    outside: bool,
+    full_screen: bool,
+    z_index: i32,
+    transform: &'static str,
+    sheet: String,
+    transition: String,
+}
+impl SurfaceParts {
+    fn class(&self, part: &str, base: &str, extra: &str) -> String {
+        self.styles.classes(
+            part,
+            &join(&[
+                base.split_whitespace().next().unwrap_or_default(),
+                extra,
+                &format!("mantine-{}-{part}", self.name),
+            ]),
+        )
+    }
+}
+
+#[component]
+pub fn ModalBaseHeader(children: Children) -> impl IntoView {
+    let ctx = expect_context::<SurfaceParts>();
+    view! {<header class=ctx.class("header",base::HEADER,ctx.header) style=ctx.styles.css("header","")>{children()}</header>}
+}
+#[component]
+pub fn ModalBaseBody(children: Children) -> impl IntoView {
+    let ctx = expect_context::<SurfaceParts>();
+    let present = ctx.body;
+    present.set(true);
+    on_cleanup(move || {
+        present.try_set(false);
+    });
+    view! {<div class=ctx.class("body",base::BODY,"") id=ctx.body_id style=ctx.styles.css("body","")>{children()}</div>}
+}
+#[component]
+pub fn ModalBaseTitle(children: Children) -> impl IntoView {
+    let ctx = expect_context::<SurfaceParts>();
+    let present = ctx.title;
+    present.set(true);
+    on_cleanup(move || {
+        present.try_set(false);
+    });
+    view! {<h2 class=ctx.class("title",base::TITLE,"") id=ctx.title_id style=ctx.styles.css("title","")>{children()}</h2>}
+}
+#[component]
+pub fn ModalBaseCloseButton(
+    #[prop(default="Close".into(),into)] aria_label: String,
+    #[prop(optional, into)] size: String,
+    #[prop(optional)] on_click: Option<Callback<()>>,
+) -> impl IntoView {
+    let ctx = expect_context::<SurfaceParts>();
+    let close = ctx.close;
+    let styles = Styles::default()
+        .class("root", ctx.class("close", base::CLOSE, ""))
+        .style("root", ctx.styles.css("close", ""));
+    view! {<CloseButton size styles attr:aria-label=aria_label on:click=move|_|{
+        if let Some(f)=on_click{f.run(());}close.run(());
+    }/>}
+}
+#[component]
+pub fn ModalBaseOverlay(
+    #[prop(optional, into)] color: String,
+    #[prop(default = 0.6)] opacity: f32,
+    #[prop(optional, into)] blur: String,
+) -> impl IntoView {
+    let ctx = expect_context::<SurfaceParts>();
+    let mut vars = format!("--overlay-z-index:{};{}", ctx.z_index, ctx.transition);
+    if !color.is_empty() || opacity != 0.6 {
+        set(
+            &mut vars,
+            "--overlay-bg",
+            &alpha(if color.is_empty() { "#000" } else { &color }, opacity),
+        );
+    }
+    if !blur.is_empty() {
+        set(
+            &mut vars,
+            "--overlay-filter",
+            &format!("blur({})", length(&blur)),
+        );
+    }
+    view! {<div class=ctx.class("overlay","",classes::overlay::ROOT) data-fixed="true" style=ctx.styles.css("overlay",&vars)
+    style:opacity=move||if ctx.top.get()&&ctx.active.get(){"1"}else{"0"}
+    on:click=move|_|if ctx.outside&&ctx.top.get_untracked(){ctx.close.run(());}></div>}
+}
+#[component]
+pub fn ModalBaseContent(children: Children) -> impl IntoView {
+    let ctx = expect_context::<SurfaceParts>();
+    let drawer = ctx.name == "Drawer";
+    view! {<div class=ctx.class("inner",base::INNER,ctx.inner) style=ctx.styles.css("inner","")>
+        <section class=ctx.class("content",base::CONTENT,&join(&[ctx.content,classes::paper::ROOT]))
+            style=ctx.styles.css("content",&ctx.sheet) data-modal-content=flag(!drawer)
+            style:transform=move||if ctx.active.get(){"none"}else{ctx.transform}
+            style:opacity=move||if ctx.top.get()&&(drawer||ctx.active.get()){"1"}else{"0"}
+            inert=move||!ctx.top.get() data-reduce-motion="true" data-full-screen=flag(ctx.full_screen)>
+            {children()}
+        </section>
+    </div>}
+}
+
+pub use ModalBaseBody as ModalBody;
+pub use ModalBaseBody as DrawerBody;
+pub use ModalBaseBodyProps as ModalBodyProps;
+pub use ModalBaseBodyProps as DrawerBodyProps;
+pub use ModalBaseCloseButton as ModalCloseButton;
+pub use ModalBaseCloseButton as DrawerCloseButton;
+pub use ModalBaseCloseButtonProps as ModalCloseButtonProps;
+pub use ModalBaseCloseButtonProps as DrawerCloseButtonProps;
+pub use ModalBaseContent as ModalContent;
+pub use ModalBaseContent as DrawerContent;
+pub use ModalBaseContentProps as ModalContentProps;
+pub use ModalBaseContentProps as DrawerContentProps;
+pub use ModalBaseHeader as ModalHeader;
+pub use ModalBaseHeader as DrawerHeader;
+pub use ModalBaseHeaderProps as ModalHeaderProps;
+pub use ModalBaseHeaderProps as DrawerHeaderProps;
+pub use ModalBaseOverlay as ModalOverlay;
+pub use ModalBaseOverlay as DrawerOverlay;
+pub use ModalBaseOverlayProps as ModalOverlayProps;
+pub use ModalBaseOverlayProps as DrawerOverlayProps;
+pub use ModalBaseTitle as ModalTitle;
+pub use ModalBaseTitle as DrawerTitle;
+pub use ModalBaseTitleProps as ModalTitleProps;
+pub use ModalBaseTitleProps as DrawerTitleProps;
+
 struct Surface {
+    stack_id: String,
     opened: Signal<bool>,
     on_close: Callback<()>,
     on_open: Option<Callback<HtmlDialogElement>>,
@@ -136,8 +337,9 @@ struct Surface {
 }
 
 impl Surface {
-    fn draw(self, children: Children) -> impl IntoView {
+    fn draw(self, children: Children, compound: bool) -> impl IntoView {
         let Self {
+            stack_id,
             opened,
             on_close,
             on_open,
@@ -181,7 +383,24 @@ impl Surface {
         let styles = styles.resolve(name);
         let key = id("dialog");
         let title_id = format!("{key}-title");
-        let label_id = (!title.is_empty()).then(|| title_id.clone());
+        let has_title = RwSignal::new(false);
+        let has_body = RwSignal::new(false);
+        let stack = use_context::<MountedStack>().map(|s| s.0);
+        let stack_id = StoredValue::new(opt(stack_id).unwrap_or_else(|| key.clone()));
+        if let Some(stack) = stack {
+            Effect::new(move |_| {
+                if opened.get() {
+                    let id = stack_id.get_value();
+                    stack.open(id.clone());
+                    on_cleanup(move || stack.close(&id));
+                }
+            });
+        }
+        let top = Signal::derive(move || {
+            stack
+                .and_then(SurfaceStack::current)
+                .is_none_or(|s| s == stack_id.get_value())
+        });
         let body_id = format!("{key}-body");
         let mut vars = format!(
             "--mb-z-index:{z_index};inset:0;margin:0;padding:0;width:100%;height:100dvh;max-width:none;max-height:none;overflow:clip;border:0;background:transparent;color:inherit;"
@@ -264,77 +483,68 @@ impl Surface {
                 }
             }
         });
-        let class = |part: &str, base: &str, extra: &str| {
-            styles.classes(
-                part,
-                &join(&[
-                    base.split_whitespace().next().unwrap_or_default(),
-                    extra,
-                    &format!("mantine-{name}-{part}"),
-                ]),
-            )
-        };
-        let close_class = class("close", base::CLOSE, "");
         let transition = if duration > 0 {
             format!("transition:opacity {duration}ms ease,transform {duration}ms ease;")
         } else {
             String::new()
         };
         sheet.push_str(&transition);
-        let header=(!title.is_empty()||with_close_button).then(||view!{
-            <header class=class("header",base::HEADER,header) style=styles.css("header","")>
-                {(!title.is_empty()).then(||view!{<h2 class=class("title",base::TITLE,"") id=title_id style=styles.css("title","")>{title}</h2>})}
-                {with_close_button.then(||view!{
-                    <CloseButton styles=Styles::default().class("root",close_class) attr:aria-label="Close" on:click=move|_|on_close.run(())/>
-                })}
-            </header>
-        });
-        let overlay = with_overlay.then(|| {
-            let css = styles.css(
-                "overlay",
-                &format!("--overlay-z-index:{z_index};{transition}"),
-            );
-            view! {<div class=class("overlay","",classes::overlay::ROOT) data-fixed="true" style=css
-            style:opacity=move||if active.get(){"1"}else{"0"}
-            on:click=move|_|if close_on_click_outside{on_close.run(());}></div>}
-        });
-        let disappear = move || {
-            if active.get() || duration == 0 {
-                "none"
-            } else {
-                transform
-            }
+        let ctx = SurfaceParts {
+            name,
+            inner,
+            header,
+            content,
+            styles: styles.clone(),
+            active,
+            top,
+            title_id: title_id.clone(),
+            body_id: body_id.clone(),
+            title: has_title,
+            body: has_body,
+            close: on_close,
+            outside: close_on_click_outside,
+            full_screen,
+            z_index,
+            transform: if duration > 0 { transform } else { "none" },
+            sheet,
+            transition,
         };
-        let body_key = body_id.clone();
         view! {
             <dialog node_ref=reference class=styles.classes("root",root) id=key style=styles.css("root",&vars)
                 data-full-screen=flag(full_screen) data-centered=flag(centered) data-lock-scroll=flag(lock_scroll)
-                aria-modal="true" aria-label=move||opt(aria_label.get()) aria-labelledby=label_id aria-describedby=body_key
+                aria-modal="true" aria-label=move||opt(aria_label.get()) aria-labelledby=move||has_title.get().then(||title_id.clone()) aria-describedby=move||has_body.get().then(||body_id.clone())
                 on:cancel=move|ev:web_sys::Event|{
                     ev.prevent_default();
-                    if close_on_escape{on_close.run(());}
+                    if close_on_escape&&top.get_untracked(){on_close.run(());}
                 }>
                 <style>"dialog.mantine-Drawer-root::backdrop,dialog.mantine-Modal-root::backdrop{background:transparent}html:has(dialog[data-lock-scroll]:modal){overflow:hidden}@media(prefers-reduced-motion:reduce){dialog:modal [data-reduce-motion]{transition:none!important}}"</style>
-                {overlay}
-                <div class=class("inner",base::INNER,inner) style=styles.css("inner","")>
-                    <section class=class("content",base::CONTENT,&join(&[content,classes::paper::ROOT]))
-                        style=styles.css("content",&sheet) data-modal-content=flag(!is_drawer)
-                        style:transform=disappear style:opacity=move||if is_drawer||active.get(){"1"}else{"0"}
-                        data-reduce-motion="true" data-full-screen=flag(full_screen)>
-                        {header}
-                        <div class=class("body",base::BODY,"") id=body_id style=styles.css("body","")>{children()}</div>
-                    </section>
-                </div>
+                <leptos::context::Provider value=ctx>
+                    {if compound{children()}else{
+                        view!{
+                            {with_overlay.then(||view!{<ModalBaseOverlay/>})}
+                            <ModalBaseContent>
+                                {(!title.is_empty()||with_close_button).then(||view!{
+                                    <ModalBaseHeader>
+                                        {opt(title).map(|text|view!{<ModalBaseTitle>{text}</ModalBaseTitle>})}
+                                        {with_close_button.then(||view!{<ModalBaseCloseButton/>})}
+                                    </ModalBaseHeader>
+                                })}
+                                <ModalBaseBody>{children()}</ModalBaseBody>
+                            </ModalBaseContent>
+                        }.into_any()
+                    }}
+                </leptos::context::Provider>
             </dialog>
         }
     }
 }
 
 macro_rules! surface {
-    ($name:ident, $position:expr $(,$side:ident)?)=>{
+    ($name:ident, $compound:literal,$position:expr $(,$side:ident)?)=>{
         #[component]
         pub fn $name(
             #[prop(into)] opened:Signal<bool>,
+            #[prop(optional,into)] stack_id:String,
             on_close:Callback<()>,
             #[prop(optional)] on_open:Option<Callback<HtmlDialogElement>>,
             #[prop(optional,into)] title:String,
@@ -357,14 +567,18 @@ macro_rules! surface {
             #[prop(optional)] styles:Styles,
             children:Children
         )->impl IntoView{
-            Surface{opened,on_close,on_open,title,aria_label,position:$position,size,padding,radius,shadow,offset,z_index,duration,
-                with_close_button,with_overlay,close_on_escape,close_on_click_outside,lock_scroll,centered,full_screen,styles}.draw(children)
+            Surface{stack_id,opened,on_close,on_open,title,aria_label,position:$position,size,padding,radius,shadow,offset,z_index,duration,
+                with_close_button,with_overlay,close_on_escape,close_on_click_outside,lock_scroll,centered,full_screen,styles}.draw(children,$compound)
         }
     };
 }
 
-surface!(Drawer, Some(position), position);
-surface!(Modal, None);
+surface!(Drawer, false, Some(position), position);
+surface!(Modal, false, None);
+surface!(ModalRoot, true, None);
+surface!(DrawerRoot, true, Some(position), position);
+pub use ModalRoot as ModalBase;
+pub use ModalRootProps as ModalBaseProps;
 
 #[component]
 pub fn Dialog(
