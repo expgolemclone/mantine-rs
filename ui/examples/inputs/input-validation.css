@@ -1,0 +1,7 @@
+.input-validation-invalid {
+  background-color: var(--mantine-color-red-light);
+}
+
+.input-validation-icon {
+  color: light-dark(var(--mantine-color-red-6), var(--mantine-color-red-7));
+}

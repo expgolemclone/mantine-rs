@@ -1,0 +1,7 @@
+.user-card-image-card {
+  background-color: var(--mantine-color-body);
+}
+
+.user-card-image-avatar {
+  border: 2px solid var(--mantine-color-body);
+}

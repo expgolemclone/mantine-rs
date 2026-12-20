@@ -1,0 +1,33 @@
+.gradient-segmented-control-root {
+  background-color: light-dark(var(--mantine-color-white), var(--mantine-color-dark-6));
+  box-shadow: var(--mantine-shadow-md);
+  border: 1px solid light-dark(var(--mantine-color-gray-1), var(--mantine-color-dark-4));
+}
+
+.gradient-segmented-control-indicator {
+  background-image: linear-gradient(
+    to right,
+    var(--mantine-color-pink-filled),
+    var(--mantine-color-orange-filled)
+  );
+}
+
+.gradient-segmented-control-control {
+  &::before {
+    display: none;
+  }
+}
+
+.gradient-segmented-control-label {
+  @media (max-width: 27em) {
+    font-size: var(--mantine-font-size-sm);
+    padding-inline: 5px;
+  }
+
+  &,
+  &:hover {
+    &[data-active] {
+      color: var(--mantine-color-white);
+    }
+  }
+}

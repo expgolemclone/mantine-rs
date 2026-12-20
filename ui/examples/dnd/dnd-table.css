@@ -1,0 +1,19 @@
+.dnd-table-item {
+  background-color: var(--mantine-color-body);
+}
+
+.dnd-table-drag-handle {
+  width: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: light-dark(var(--mantine-color-gray-6), var(--mantine-color-dark-1));
+}
+
+.dnd-table-drag-handle {
+  border: none;
+  padding: 0;
+  background: transparent;
+  
+}

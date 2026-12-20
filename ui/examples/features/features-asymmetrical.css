@@ -1,0 +1,28 @@
+.features-asymmetrical-feature {
+  position: relative;
+  padding-top: var(--mantine-spacing-xl);
+  padding-left: var(--mantine-spacing-xl);
+}
+
+.features-asymmetrical-overlay {
+  position: absolute;
+  height: 100px;
+  width: 160px;
+  top: 0;
+  left: 0;
+  background-color: var(--mantine-color-blue-light);
+  z-index: 1;
+}
+
+.features-asymmetrical-content {
+  position: relative;
+  z-index: 2;
+}
+
+.features-asymmetrical-icon {
+  color: var(--mantine-color-blue-filled);
+}
+
+.features-asymmetrical-title {
+  color: light-dark(var(--mantine-color-black), var(--mantine-color-white));
+}

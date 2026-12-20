@@ -1,0 +1,7 @@
+.input-tooltip-field > span {
+  width: 100%;
+}
+
+.input-tooltip-field .mantine-PasswordInput-root {
+  flex: 1;
+}

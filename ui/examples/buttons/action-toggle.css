@@ -1,0 +1,21 @@
+.action-toggle-dark {
+  [data-mantine-color-scheme=dark] & {
+    display: none;
+  }
+
+  [data-mantine-color-scheme=light] & {
+    display: block;
+  }
+}
+
+.action-toggle-light {
+  [data-mantine-color-scheme=light] & {
+    display: none;
+  }
+
+  [data-mantine-color-scheme=dark] & {
+    display: block;
+  }
+}
+
+.action-toggle-light, .action-toggle-dark { line-height: 0; }

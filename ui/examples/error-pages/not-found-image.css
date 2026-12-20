@@ -1,0 +1,33 @@
+.not-found-image-root {
+  padding-top: 80px;
+  padding-bottom: 80px;
+}
+
+.not-found-image-title {
+  font-weight: 500;
+  font-size: 34px;
+  margin-bottom: var(--mantine-spacing-md);
+  font-family: Outfit, var(--mantine-font-family);
+
+  @media (max-width: 48em) {
+    font-size: 32px;
+  }
+}
+
+.not-found-image-control {
+  @media (max-width: 48em) {
+    width: 100%;
+  }
+}
+
+.not-found-image-mobile-image {
+  @media (min-width: 48em) {
+    display: none;
+  }
+}
+
+.not-found-image-desktop-image {
+  @media (max-width: 47.99em) {
+    display: none;
+  }
+}

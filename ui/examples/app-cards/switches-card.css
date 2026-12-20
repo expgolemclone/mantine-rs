@@ -1,0 +1,21 @@
+.switches-card-card {
+  background-color: var(--mantine-color-body);
+}
+
+.switches-card-item {
+  & + & {
+    padding-top: var(--mantine-spacing-sm);
+    margin-top: var(--mantine-spacing-sm);
+    border-top: 1px solid light-dark(var(--mantine-color-gray-2), var(--mantine-color-dark-4));
+  }
+}
+
+.switches-card-switch {
+  & * {
+    cursor: pointer;
+  }
+}
+
+.switches-card-title {
+  line-height: 1;
+}

@@ -1,0 +1,11 @@
+.currency-input-select {
+  --input-right-section-width: 28px;
+  width: 92px;
+  color: var(--mantine-color-text);
+
+  & select {
+    font-weight: 500;
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+  }
+}

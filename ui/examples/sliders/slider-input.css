@@ -1,0 +1,42 @@
+.slider-input-wrapper {
+  position: relative;
+}
+
+.slider-input-input {
+  height: auto;
+  padding-top: 22px;
+  padding-bottom: 3px;
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.slider-input-label {
+  position: absolute;
+  pointer-events: none;
+  padding-left: var(--mantine-spacing-sm);
+  padding-top: calc(var(--mantine-spacing-sm) / 2);
+  z-index: 1;
+}
+
+.slider-input-slider {
+  position: absolute;
+  width: 100%;
+  bottom: -1px;
+}
+
+.slider-input-thumb {
+  width: 16px;
+  height: 16px;
+}
+
+.slider-input-track {
+  &::before {
+    background-color: light-dark(var(--mantine-color-gray-4), var(--mantine-color-dark-3));
+  }
+}
+
+.slider-input-bar {
+  border-radius: 0;
+}
+
+.slider-input-tooltip { display: none; }

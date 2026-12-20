@@ -1,0 +1,26 @@
+.carousel-card-price {
+  color: var(--mantine-color-bright);
+}
+
+.carousel-card-carousel {
+  &:hover {
+    .carousel-card-carousel-controls {
+      opacity: 1;
+    }
+  }
+}
+
+.carousel-card-carousel-controls {
+  transition: opacity 150ms ease;
+  opacity: 0;
+}
+
+.carousel-card-carousel-indicator {
+  width: 4px;
+  height: 4px;
+  transition: width 250ms ease;
+
+  &[data-active] {
+    width: 16px;
+  }
+}

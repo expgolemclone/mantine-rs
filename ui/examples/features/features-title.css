@@ -1,0 +1,23 @@
+.features-title-wrapper {
+  padding: calc(var(--mantine-spacing-xl) * 2) var(--mantine-spacing-xl);
+}
+
+.features-title-title {
+  font-family: Outfit, var(--mantine-font-family);
+  font-size: 36px;
+  font-weight: 500;
+  line-height: 1.1;
+  margin-bottom: var(--mantine-spacing-md);
+  color: light-dark(var(--mantine-color-black), var(--mantine-color-white));
+}
+
+
+.features-title-grid {
+  display: grid;
+  gap: 80px;
+  @media (min-width: 62em) { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+}
+
+.features-title-gradient {
+  background-image: linear-gradient(133deg, var(--mantine-color-blue-6), var(--mantine-color-cyan-6));
+}

@@ -1,0 +1,9 @@
+.button-copy-button {
+  height: 48px;
+  padding-inline: 22px 14px;
+  font-size: var(--mantine-font-size-md);
+  border-radius: var(--mantine-radius-xl);
+  color: var(--mantine-primary-color-light-color);
+  background: var(--mantine-primary-color-light);
+  &:hover { background: var(--mantine-primary-color-light-hover); }
+}

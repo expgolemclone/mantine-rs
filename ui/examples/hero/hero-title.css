@@ -1,0 +1,61 @@
+.hero-title-wrapper {
+  position: relative;
+  box-sizing: border-box;
+  background-color: light-dark(var(--mantine-color-white), var(--mantine-color-dark-8));
+}
+
+.hero-title-inner {
+  position: relative;
+  padding-top: 200px;
+  padding-bottom: 120px;
+
+  @media (max-width: 48em) {
+    padding-bottom: 80px;
+    padding-top: 80px;
+  }
+}
+
+.hero-title-title {
+  font-family: Outfit, var(--mantine-font-family);
+  font-size: 62px;
+  font-weight: 500;
+  line-height: 1.1;
+  margin: 0;
+  padding: 0;
+  color: light-dark(var(--mantine-color-black), var(--mantine-color-white));
+
+  @media (max-width: 48em) {
+    font-size: 42px;
+    line-height: 1.2;
+  }
+}
+
+.hero-title-description {
+  margin-top: var(--mantine-spacing-xl);
+  font-size: 24px;
+
+  @media (max-width: 48em) {
+    font-size: 18px;
+  }
+}
+
+.hero-title-controls {
+  margin-top: calc(var(--mantine-spacing-xl) * 2);
+
+  @media (max-width: 48em) {
+    margin-top: var(--mantine-spacing-xl);
+  }
+}
+
+.hero-title-control {
+  height: 54px;
+  padding-left: 38px;
+  padding-right: 38px;
+
+  @media (max-width: 48em) {
+    height: 54px;
+    padding-left: 18px;
+    padding-right: 18px;
+    flex: 1;
+  }
+}

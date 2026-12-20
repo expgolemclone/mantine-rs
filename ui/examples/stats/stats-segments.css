@@ -1,0 +1,27 @@
+.stats-segments-devices .mantine-Progress-label {
+  font-family: Outfit, var(--mantine-font-family);
+  line-height: 1;
+  font-size: var(--mantine-font-size-sm);
+}
+
+.stats-segments-stat {
+  border-bottom: 3px solid;
+  padding-bottom: 5px;
+}
+
+.stats-segments-stat-count {
+  font-family: Outfit, var(--mantine-font-family);
+  line-height: 1.3;
+}
+
+.stats-segments-diff {
+  font-family: Outfit, var(--mantine-font-family);
+  display: flex;
+  align-items: center;
+}
+
+.stats-segments-icon {
+  display: inline-flex;
+  line-height: 0;
+  color: light-dark(var(--mantine-color-gray-4), var(--mantine-color-dark-3));
+}

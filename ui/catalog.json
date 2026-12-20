@@ -1,0 +1,284 @@
+[
+  {
+    "title": "Application UI",
+    "categories": [
+      {
+        "id": "navbars",
+        "title": "Navbars",
+        "examples": [
+          { "name": "DoubleNavbar", "title": "Navbar with 2 sections" },
+          { "name": "NavbarLinksGroup", "title": "Collapsible links group", "width": 320 },
+          { "name": "NavbarMinimal", "title": "Navbar with tooltips" },
+          { "name": "NavbarMinimalColored", "title": "Navbar with tooltips" },
+          { "name": "NavbarNested", "title": "Navbar with nested links" },
+          { "name": "NavbarSearch", "title": "Navbar with search" },
+          { "name": "NavbarSegmented", "title": "Navbar with SegmentedControl" },
+          { "name": "NavbarSimple", "title": "Simple navbar" },
+          { "name": "NavbarSimpleColored", "title": "Simple navbar" }
+        ]
+      },
+      {
+        "id": "headers",
+        "title": "Headers",
+        "examples": [
+          { "name": "DoubleHeader", "title": "Header with multiple layers", "responsive": true },
+          { "name": "HeaderMegaMenu", "title": "Header with mega menu", "responsive": true },
+          { "name": "HeaderMenu", "title": "Header with menus", "responsive": true },
+          { "name": "HeaderSearch", "title": "Header with search", "responsive": true },
+          { "name": "HeaderSimple", "title": "Simple header", "responsive": true },
+          { "name": "HeaderTabs", "title": "Header with tabs", "responsive": true }
+        ]
+      },
+      {
+        "id": "footers",
+        "title": "Footers",
+        "examples": [
+          { "name": "FooterCentered", "title": "Footer with centered links", "responsive": true },
+          { "name": "FooterLinks", "title": "Footer with links", "responsive": true },
+          { "name": "FooterSimple", "title": "Simple footer", "responsive": true },
+          { "name": "FooterSocial", "title": "Footer with social icons", "responsive": true }
+        ]
+      },
+      {
+        "id": "grids",
+        "title": "Grids",
+        "examples": [
+          { "name": "GridAsymmetrical", "title": "Grid with asymmetrical columns", "responsive": true },
+          { "name": "LeadGrid", "title": "Grid with leading item", "responsive": true },
+          { "name": "Subgrid", "title": "Grid with vertical items", "responsive": true }
+        ]
+      },
+      {
+        "id": "users",
+        "title": "User info and controls",
+        "examples": [
+          { "name": "UserButton", "title": "User button", "width": 320 },
+          { "name": "UserCardImage", "title": "User card with image", "width": 300, "dimmed": true },
+          { "name": "UserInfoAction", "title": "User card with action", "width": 320, "dimmed": true },
+          { "name": "UserInfoIcons", "title": "User info with icons", "width": 320 },
+          { "name": "UserMenu", "title": "User menu" },
+          { "name": "UsersRolesTable", "title": "Table with roles select", "width": 800 },
+          { "name": "UsersStack", "title": "Users stack", "width": 800 },
+          { "name": "UsersTable", "title": "Table with users", "width": 800 }
+        ]
+      },
+      {
+        "id": "inputs",
+        "title": "Inputs",
+        "examples": [
+          { "name": "AutocompleteLoading", "title": "Autocomplete async data", "width": 420 },
+          { "name": "CheckboxCard", "title": "Card with checkbox", "width": 400 },
+          { "name": "ContainedInputs", "title": "Inputs with label inside input", "width": 420 },
+          { "name": "CurrencyInput", "title": "Number input with currency select", "width": 420 },
+          { "name": "CustomSwitch", "title": "Custom switch", "width": 0 },
+          { "name": "FloatingLabelInput", "title": "Input with floating label", "width": 420 },
+          { "name": "ForgotPasswordInput", "title": "Forgot password on input label", "width": 420 },
+          { "name": "GradientSegmentedControl", "title": "Gradient segmented control", "width": 420 },
+          { "name": "ImageCheckboxes", "title": "Checkbox with image", "width": 1080 },
+          { "name": "InputTooltip", "title": "Inputs with tooltip", "width": 420 },
+          { "name": "InputValidation", "title": "Input with custom validation styles", "width": 420 },
+          { "name": "InputWithButton", "title": "Input with contained button", "width": 520 },
+          { "name": "LanguagePicker", "title": "Language picker", "width": 220 },
+          { "name": "PasswordStrength", "title": "Password with strength meter", "width": 320 }
+        ]
+      },
+      {
+        "id": "buttons",
+        "title": "Buttons",
+        "examples": [
+          { "name": "ActionToggle", "title": "Color scheme toggle", "width": 0 },
+          { "name": "ButtonCopy", "title": "Copy to clipboard button", "width": 240 },
+          { "name": "ButtonMenu", "title": "Button with menu", "width": 136 },
+          { "name": "ButtonProgress", "title": "Button with loading progress", "width": 220 },
+          { "name": "SocialButtons", "title": "Social buttons", "width": 0 },
+          { "name": "SplitButton", "title": "Split button", "width": 120 }
+        ]
+      },
+      {
+        "id": "sliders",
+        "title": "Sliders",
+        "examples": [
+          { "name": "SliderHover", "title": "Slider with thumb visible on hover", "width": 420 },
+          { "name": "SliderIcon", "title": "Slider with icon thumb", "width": 420 },
+          { "name": "SliderInput", "title": "NumberInput with slider", "width": 420 },
+          { "name": "SliderLabel", "title": "Range slider with labels", "width": 420 },
+          { "name": "SliderMarks", "title": "Slider with marks", "width": 420 },
+          { "name": "SliderWhite", "title": "Slider with white thumb", "width": 420 }
+        ]
+      },
+      {
+        "id": "dropzones",
+        "title": "Dropzones",
+        "examples": [
+          { "name": "DropzoneButton", "title": "Dropzone with button", "width": 420 }
+        ]
+      },
+      {
+        "id": "app-cards",
+        "title": "Application cards",
+        "examples": [
+          { "name": "ActionsGrid", "title": "Card with actions grid", "width": 420 },
+          { "name": "BadgeCard", "title": "Card with badges", "width": 370, "dimmed": true },
+          { "name": "CardWithStats", "title": "Card with stats", "width": 320, "dimmed": true },
+          { "name": "FeaturesCard", "title": "Card with icon features", "width": 320, "dimmed": true },
+          { "name": "StatsRingCard", "title": "Stats card with progress", "width": 420, "dimmed": true, "responsive": true },
+          { "name": "SwitchesCard", "title": "Card with switches", "width": 540, "dimmed": true, "responsive": true },
+          { "name": "TaskCard", "title": "Tasks card", "width": 360, "dimmed": true }
+        ]
+      },
+      {
+        "id": "stats",
+        "title": "Stats",
+        "examples": [
+          { "name": "ProgressCard", "title": "Progress card", "width": 380, "dimmed": true },
+          { "name": "ProgressCardColored", "title": "Progress card with color", "width": 380, "dimmed": true },
+          { "name": "StatsCard", "title": "Card with progress", "width": 320, "dimmed": true },
+          { "name": "StatsControls", "title": "Stats with controls", "width": 500, "responsive": true },
+          { "name": "StatsGrid", "title": "Stats grid", "dimmed": true, "responsive": true },
+          { "name": "StatsGridIcons", "title": "Stats grid with diff icons", "dimmed": true, "responsive": true },
+          { "name": "StatsGroup", "title": "Grouped stats", "width": 920, "responsive": true },
+          { "name": "StatsRing", "title": "Stats with ring progress", "width": 840, "dimmed": true, "responsive": true },
+          { "name": "StatsSegments", "title": "Stats with segments", "width": 440, "dimmed": true, "responsive": true }
+        ]
+      },
+      {
+        "id": "tables",
+        "title": "Tables",
+        "examples": [
+          { "name": "TableReviews", "title": "Table with progress", "width": 920 },
+          { "name": "TableScrollArea", "title": "Table with sticky header", "width": 920 },
+          { "name": "TableSelection", "title": "Table with selection", "width": 800 },
+          { "name": "TableSort", "title": "Table with search and sort", "width": 920 }
+        ]
+      },
+      {
+        "id": "dnd",
+        "title": "Drag'n'Drop",
+        "examples": [
+          { "name": "DndList", "title": "Drag'n'drop list", "width": 420 },
+          { "name": "DndListHandle", "title": "Drag'n'drop list with handle", "width": 420 },
+          { "name": "DndTable", "title": "Drag'n'drop table", "width": 420 }
+        ]
+      },
+      {
+        "id": "carousels",
+        "title": "Carousels",
+        "examples": [
+          { "name": "CardsCarousel", "title": "Carousel with cards", "width": 820, "responsive": true },
+          { "name": "CarouselCard", "title": "Card with carousel", "width": 350 }
+        ]
+      }
+    ]
+  },
+  {
+    "title": "Page sections",
+    "categories": [
+      {
+        "id": "hero",
+        "title": "Hero headers",
+        "examples": [
+          { "name": "HeroBullets", "title": "Hero with bullets", "responsive": true },
+          { "name": "HeroContentLeft", "title": "Hero with content on left", "responsive": true },
+          { "name": "HeroImageBackground", "title": "Hero with background image", "responsive": true },
+          { "name": "HeroImageRight", "title": "Hero with image on the right", "responsive": true },
+          { "name": "HeroText", "title": "Hero section with text", "responsive": true },
+          { "name": "HeroTitle", "title": "Hero section with gradient text", "responsive": true }
+        ]
+      },
+      {
+        "id": "features",
+        "title": "Features section",
+        "examples": [
+          { "name": "FeaturesAsymmetrical", "title": "Features with icons", "responsive": true },
+          { "name": "FeaturesCards", "title": "Features with cards", "responsive": true },
+          { "name": "FeaturesGrid", "title": "Features with monotone icons", "responsive": true },
+          { "name": "FeaturesImages", "title": "Features with image icons", "responsive": true },
+          { "name": "FeaturesTitle", "title": "Features with title", "width": 1060, "responsive": true }
+        ]
+      },
+      {
+        "id": "authentication",
+        "title": "Authentication",
+        "examples": [
+          { "name": "AuthenticationForm", "title": "Authentication form", "width": 420, "dimmed": true },
+          { "name": "AuthenticationImage", "title": "Authentication page with image", "responsive": true },
+          { "name": "AuthenticationTitle", "title": "Authentication form with title", "dimmed": true },
+          { "name": "ForgotPassword", "title": "Forgot password", "dimmed": true, "responsive": true }
+        ]
+      },
+      {
+        "id": "faq",
+        "title": "Frequently asked questions",
+        "examples": [
+          { "name": "FaqSimple", "title": "FAQ simple" },
+          { "name": "FaqWithBg", "title": "Faq with background", "responsive": true },
+          { "name": "FaqWithHeader", "title": "Faq page header", "responsive": true },
+          { "name": "FaqWithImage", "title": "Faq with image", "responsive": true }
+        ]
+      },
+      {
+        "id": "contact",
+        "title": "Contact us section",
+        "examples": [
+          { "name": "ContactUs", "title": "Contact us form", "width": 1000, "responsive": true },
+          { "name": "GetInTouch", "title": "Get in touch form", "width": 800, "responsive": true },
+          { "name": "GetInTouchSimple", "title": "Get in touch form", "width": 620, "responsive": true }
+        ]
+      },
+      {
+        "id": "error-pages",
+        "title": "Error pages",
+        "examples": [
+          { "name": "NotFoundImage", "title": "404 page with image", "responsive": true },
+          { "name": "NotFoundTitle", "title": "404 page", "responsive": true },
+          { "name": "NothingFoundBackground", "title": "404 as background image", "responsive": true },
+          { "name": "ServerError", "title": "500 page", "responsive": true },
+          { "name": "ServerOverload", "title": "503 page", "responsive": true }
+        ]
+      },
+      {
+        "id": "banners",
+        "title": "Banners",
+        "examples": [
+          { "name": "CookiesBanner", "title": "Cookies banner", "width": 420, "dimmed": true },
+          { "name": "EmailBanner", "title": "Email banner", "width": 980, "dimmed": true, "responsive": true },
+          { "name": "ImageActionBanner", "title": "Banner with image and action", "width": 480 }
+        ]
+      }
+    ]
+  },
+  {
+    "title": "Blog UI",
+    "categories": [
+      {
+        "id": "article-cards",
+        "title": "Article cards",
+        "examples": [
+          { "name": "ArticleCard", "title": "Article card with image", "width": 320, "dimmed": true },
+          { "name": "ArticleCardFooter", "title": "Article card with footer", "width": 320, "dimmed": true },
+          { "name": "ArticleCardImage", "title": "Card with background image", "width": 320 },
+          { "name": "ArticleCardVertical", "title": "Vertical article card", "width": 520, "dimmed": true, "responsive": true },
+          { "name": "ArticlesCardsGrid", "title": "Articles cards grid", "responsive": true },
+          { "name": "CardGradient", "title": "Card with gradient border", "width": 360, "dimmed": true },
+          { "name": "ImageCard", "title": "Card with image as background", "width": 320 }
+        ]
+      },
+      {
+        "id": "toc",
+        "title": "Table of contents",
+        "examples": [
+          { "name": "TableOfContents", "title": "Table of contents", "width": 280 },
+          { "name": "TableOfContentsFloating", "title": "Table of contents indicator", "width": 280 }
+        ]
+      },
+      {
+        "id": "comments",
+        "title": "Comments",
+        "examples": [
+          { "name": "CommentHtml", "title": "Comment with html content", "width": 380 },
+          { "name": "CommentSimple", "title": "Comment", "width": 380 }
+        ]
+      }
+    ]
+  }
+]

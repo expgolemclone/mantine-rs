@@ -1,0 +1,35 @@
+.stats-ring-card-card {
+  background-color: var(--mantine-color-body);
+}
+
+.stats-ring-card-label {
+  font-family: Outfit, var(--mantine-font-family);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.stats-ring-card-lead {
+  font-family: Outfit, var(--mantine-font-family);
+  font-weight: 700;
+  font-size: 22px;
+  line-height: 1;
+}
+
+.stats-ring-card-inner {
+  display: flex;
+
+  @media (max-width: 36em) {
+    flex-direction: column;
+  }
+}
+
+.stats-ring-card-ring {
+  flex: 1;
+  display: flex;
+  justify-content: flex-end;
+
+  @media (max-width: 36em) {
+    justify-content: center;
+    margin-top: var(--mantine-spacing-md);
+  }
+}

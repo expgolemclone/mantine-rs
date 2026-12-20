@@ -1,0 +1,3 @@
+@media (max-width: 35.99em) {
+  .grid-asymmetrical-column { flex-basis: 100%; max-width: 100%; }
+}

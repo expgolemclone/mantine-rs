@@ -1,0 +1,5 @@
+.slider-hover-label { display: none; }
+
+.slider-hover-thumb { transition: opacity 150ms ease; }
+
+.slider-hover-slider:not(:hover):not(:focus-within) .slider-hover-thumb { opacity: 0; }

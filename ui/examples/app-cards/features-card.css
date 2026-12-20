@@ -1,0 +1,32 @@
+.features-card-card {
+  background-color: var(--mantine-color-body);
+}
+
+.features-card-card > .mantine-Card-section:first-child {
+  padding: var(--mantine-spacing-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-bottom: 1px solid light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4));
+}
+
+.features-card-label {
+  margin-bottom: var(--mantine-spacing-xs);
+  line-height: 1;
+  font-weight: 700;
+  font-size: var(--mantine-font-size-xs);
+  letter-spacing: -0.25px;
+  text-transform: uppercase;
+}
+
+.features-card-card > .mantine-Card-section:not(:first-child) {
+  padding: var(--mantine-spacing-md);
+  border-top: 1px solid light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-4));
+}
+
+.features-card-icon {
+  display: inline-flex;
+  line-height: 0;
+  margin-right: 5px;
+  color: light-dark(var(--mantine-color-gray-5), var(--mantine-color-dark-2));
+}

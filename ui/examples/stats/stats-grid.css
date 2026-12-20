@@ -1,0 +1,26 @@
+.stats-grid-root {
+  padding: calc(var(--mantine-spacing-xl) * 1.5);
+}
+
+.stats-grid-value {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.stats-grid-diff {
+  line-height: 1;
+  display: flex;
+  align-items: center;
+}
+
+.stats-grid-icon {
+  display: inline-flex;
+  line-height: 0;
+  color: light-dark(var(--mantine-color-gray-4), var(--mantine-color-dark-3));
+}
+
+.stats-grid-title {
+  font-weight: 700;
+  text-transform: uppercase;
+}

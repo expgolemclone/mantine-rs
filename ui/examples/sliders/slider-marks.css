@@ -1,0 +1,20 @@
+.slider-marks-mark {
+  display: flex;
+}
+
+.slider-marks-thumb {
+  width: 16px;
+  height: 28px;
+  background-color: var(--mantine-color-white);
+  color: var(--mantine-color-gray-5);
+  border: 1px solid light-dark(var(--mantine-color-gray-3), var(--mantine-color-dark-2));
+}
+
+.slider-marks-thumb::after {
+  content: "";
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  background-color: currentColor;
+  mask: url(assets/grip-vertical.svg) no-repeat center / contain;
+}

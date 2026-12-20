@@ -1,0 +1,36 @@
+.dnd-list-handle-item {
+  display: flex;
+  align-items: center;
+  border-radius: var(--mantine-radius-md);
+  border: 1px solid light-dark(var(--mantine-color-gray-2), var(--mantine-color-dark-5));
+  padding: var(--mantine-spacing-sm) var(--mantine-spacing-lg);
+  padding-left: calc(var(--mantine-spacing-xl) - var(--mantine-spacing-md));
+  background-color: light-dark(var(--mantine-color-white), var(--mantine-color-dark-5));
+  margin-bottom: var(--mantine-spacing-sm);
+}
+
+.dnd-list-handle-item-dragging {
+  box-shadow: var(--mantine-shadow-sm);
+}
+
+.dnd-list-handle-symbol {
+  font-size: 30px;
+  font-weight: 700;
+  width: 60px;
+}
+
+.dnd-list-handle-drag-handle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: light-dark(var(--mantine-color-gray-6), var(--mantine-color-dark-1));
+  margin-right: var(--mantine-spacing-lg);
+}
+
+.dnd-list-handle-drag-handle {
+  border: none;
+  padding: 0;
+  background: transparent;
+  
+}

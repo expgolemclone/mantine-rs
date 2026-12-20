@@ -1,0 +1,45 @@
+.floating-label-input-root {
+  position: relative;
+}
+
+.floating-label-input-label {
+  position: absolute;
+  z-index: 2;
+  top: 7px;
+  left: var(--mantine-spacing-sm);
+  pointer-events: none;
+  color: light-dark(var(--mantine-color-gray-5), var(--mantine-color-dark-3));
+  transition:
+    transform 150ms ease,
+    font-size 150ms ease,
+    color 150ms ease;
+
+  .floating-label-input-root:is(:focus-within, :has(input:not(:placeholder-shown))) & {
+    transform: translate(calc(var(--mantine-spacing-sm) * -1), -28px);
+    font-size: var(--mantine-font-size-xs);
+    font-weight: 500;
+    color: light-dark(var(--mantine-color-black), var(--mantine-color-white));
+  }
+}
+
+.floating-label-input-required {
+  transition: opacity 150ms ease;
+  opacity: 0;
+
+  .floating-label-input-root:is(:focus-within, :has(input:not(:placeholder-shown))) & {
+    opacity: 1;
+  }
+}
+
+.floating-label-input-input {
+  &::placeholder {
+    transition: color 150ms ease;
+    color: transparent;
+  }
+
+  .floating-label-input-root:is(:focus-within, :has(input:not(:placeholder-shown))) & {
+    &::placeholder {
+      color: var(--mantine-color-placeholder);
+    }
+  }
+}
