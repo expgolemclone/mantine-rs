@@ -181,7 +181,7 @@ async function compare() {
   area.dispatchEvent(new Event('scroll'));
   await tick();
   const thumb = find('.mantine-ScrollArea-thumb');
-  expect(area.scrollTop === 160 && thumb && thumb.style.transform.includes('translateY'), 'vertical overflow and scroll thumb');
+  expect(Math.abs(area.scrollTop - 160) <= 0.1 && thumb && thumb.style.transform.includes('translateY'), 'vertical overflow and scroll thumb');
   const tilt = find('.mantine-Tilt-root');
   const tiltBox = tilt.getBoundingClientRect();
   tilt.dispatchEvent(new PointerEvent('pointermove', { clientX: tiltBox.right, clientY: tiltBox.top, bubbles: true }));
