@@ -101,6 +101,17 @@ fn Examples() -> impl IntoView {
                 <div><MultiSelect data=choices(["A","B"]) default_value=vec!["B".to_string()]/></div>
                 <div><Autocomplete data=choices(["A","B"]) placeholder="Type here"/></div>
                 <div><TagsInput label="Tags"/></div>
+                <div><FileInput label="Upload" placeholder="Choose"/></div>
+                <div><MaskInput label="Code" mask="99-AAA"/></div>
+                <div><PinInput length=4 default_value="123"/></div>
+                <div><PhoneInput label="Phone" default_country="us"/></div>
+                <div><ColorSwatch color=String::from("#aabbcc") size="22"/></div>
+                <div><HueSlider default_value=120.0/></div>
+                <div><AlphaSlider color=String::from("red") default_value=0.4/></div>
+                <div><ColorWheel default_value=48.0/></div>
+                <div><ColorPicker format="hexa" default_value="#228be6" swatches=vec!["#f00".into(),"#0f0".into()]/></div>
+                <div><ColorInput label="Color" default_value="#228be6"/></div>
+                <div><Carousel with_indicators=true><CarouselSlide>"One"</CarouselSlide><CarouselSlide>"Two"</CarouselSlide><CarouselSlide>"Three"</CarouselSlide></Carousel></div>
             </main>
             <Drawer opened=drawer on_close=Callback::new(move|_|drawer.set(false)) title="Dialog" duration=0>
                 "Dialog content"

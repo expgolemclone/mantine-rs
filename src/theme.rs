@@ -507,7 +507,7 @@ pub fn font_size(size: &str) -> String {
     size_var("mantine-font-size", size)
 }
 
-fn parse_hex(value: &str) -> Option<[u8; 3]> {
+pub(crate) fn parse_hex(value: &str) -> Option<[u8; 3]> {
     let hex = value.strip_prefix('#')?;
     if !hex.is_ascii() {
         return None;

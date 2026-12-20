@@ -49,3 +49,65 @@ fn pagination_gaps_stay_outside_the_active_window() {
         }
     }
 }
+
+#[test]
+fn color_conversions_keep_alpha_and_normalize_hue() {
+    use mantine::parse_color;
+    for hex in [
+        "#12345678",
+        "#00000000",
+        "#ff0000ff",
+        "#808080cc",
+        "#228be67f",
+        "#abcdefff",
+    ] {
+        assert_eq!(parse_color(hex).unwrap().format("hexa"), hex);
+    }
+    assert_eq!(
+        parse_color("hsla(-0.5turn 100% 50% / 25%)")
+            .unwrap()
+            .format("rgba"),
+        "rgba(0, 255, 255, 0.25)"
+    );
+    assert_eq!(parse_color("#f0f8").unwrap().format("hexa"), "#ff00ff88");
+    assert_eq!(
+        parse_color("rgb(100% 0% 0%)").unwrap().format("hsl"),
+        "hsl(0, 100%, 50%)"
+    );
+    for invalid in [
+        "#xyz",
+        "#aabbcczz",
+        "rgb(NaN,0,0)",
+        "rgba(300 0 0 / 5)",
+        "#🦊ff",
+    ] {
+        assert!(parse_color(invalid).is_none());
+    }
+}
+
+#[test]
+fn masked_optional_digits_and_shared_dial_codes() {
+    use mantine::{COUNTRIES, InputMask, guess_country};
+    let zip = InputMask::new("99999?-9999");
+    assert!(!zip.apply("1234", None).complete);
+    assert_eq!(zip.apply("123a456789", None).text, "12345-6789");
+    assert!(zip.apply("12345", None).complete);
+    assert_eq!(
+        InputMask::new("AA-99").apply("AB1", Some('_')).text,
+        "AB-1_"
+    );
+    assert_eq!(
+        guess_country("+1 (416) 123-4567", COUNTRIES).unwrap().iso2,
+        "ca"
+    );
+    assert_eq!(
+        guess_country("+1 415 987 0000", COUNTRIES).unwrap().iso2,
+        "us"
+    );
+    assert_eq!(
+        guess_country("+81 90 1234 5678", COUNTRIES)
+            .unwrap()
+            .format_number("9012345678", true),
+        "+81 90 1234 5678"
+    );
+}

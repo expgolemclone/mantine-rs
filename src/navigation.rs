@@ -539,7 +539,7 @@ pub fn ToolbarToggle(
     tabindex=move||if current.get()==key.get_value(){0}else{-1}
     on:focus=move|_|current.set(key.get_value())
     on:click=move|_|{
-        active.update(|v|*v=!*v);
+        active.update(|v| *v = !*v);
         if let Some(f)=on_active_change{f.run(active.get_untracked());}
     }>{children()}</button>}
 }

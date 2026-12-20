@@ -825,7 +825,7 @@ pub fn MenuCheckboxItem(
     let checked = checked.unwrap_or_else(|| RwSignal::new(default_checked));
     view! {<MenuItem role="menuitemcheckbox" disabled checked=Signal::from(checked) close_menu_on_click=false
     on_select=Callback::new(move|_|{
-        checked.update(|v|*v=!*v);
+        checked.update(|v| *v = !*v);
         if let Some(f)=on_change{f.run(checked.get_untracked());}
     })>{children()}</MenuItem>}
 }

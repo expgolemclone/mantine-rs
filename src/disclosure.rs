@@ -111,7 +111,7 @@ pub fn Spoiler(
         <button type="button" class=button_class.clone() aria-controls=region.clone()
             aria-expanded=move||expanded.get().to_string()
             on:click=move|_|{
-                expanded.update(|v|*v=!*v);
+                expanded.update(|v| *v = !*v);
                 if let Some(f)=on_expanded_change{f.run(expanded.get_untracked());}
             }>{let a=show_label.clone();let b=hide_label.clone(); move||if expanded.get(){b.clone()}else{a.clone()}}</button>
     })

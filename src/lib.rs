@@ -36,3 +36,13 @@ mod floating;
 pub use floating::*;
 mod combobox;
 pub use combobox::*;
+mod files;
+pub use files::*;
+mod formatted;
+pub use formatted::*;
+mod colors;
+pub use colors::*;
+#[cfg(feature = "carousel")]
+mod carousel;
+#[cfg(feature = "carousel")]
+pub use carousel::*;

@@ -17,6 +17,15 @@ const cssDir = 'styles/css';
 mkdirSync(cssDir, { recursive: true });
 copyFileSync(join(core, 'LICENSE'), 'LICENSE-MANTINE');
 
+const { ALL_COUNTRIES } = await import(pathToFileURL(join(core,'esm/components/PhoneInput/phone-data.mjs')));
+const literal = (s) => JSON.stringify(s ?? '');
+const countries = ALL_COUNTRIES.map((c) => '    Country { name: ' + literal(c.name) +
+  ', iso2: ' + literal(c.iso2) + ', dial_code: ' + literal(c.dialCode) +
+  ', format: ' + literal(c.format) + ', priority: ' + c.priority +
+  ', area_codes: &' + JSON.stringify(c.areaCodes ?? []) + ', national_prefix: ' + literal(c.nationalPrefix) + ' },');
+writeFileSync('src/countries.rs', header + 'use super::Country;\npub static COUNTRIES: &[Country] = &[\n' +
+  countries.join('\n') + '\n];\n');
+
 let classes = header;
 let stylesheet = header;
 const modules = new Set();

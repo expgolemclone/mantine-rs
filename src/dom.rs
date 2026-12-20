@@ -26,6 +26,27 @@ pub(crate) fn observe(elements: &[&Element], measure: impl FnMut() + 'static) {
     });
 }
 
+pub(crate) fn watch_children(el: &Element, change: impl FnMut() + 'static) {
+    let handler = Closure::wrap(Box::new(change) as Box<dyn FnMut()>);
+    let observer = web_sys::MutationObserver::new(handler.as_ref().unchecked_ref()).unwrap();
+    let config = web_sys::MutationObserverInit::new();
+    config.set_child_list(true);
+    observer.observe_with_options(el, &config).unwrap();
+    struct Watch {
+        observer: web_sys::MutationObserver,
+        _handler: Closure<dyn FnMut()>,
+    }
+    impl Drop for Watch {
+        fn drop(&mut self) {
+            self.observer.disconnect();
+        }
+    }
+    StoredValue::new_local(Watch {
+        observer,
+        _handler: handler,
+    });
+}
+
 pub(crate) fn focus(el: &Element) {
     if let Some(el) = el.dyn_ref::<web_sys::HtmlElement>() {
         let _ = el.focus();

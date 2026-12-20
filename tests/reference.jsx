@@ -2,6 +2,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import * as M from '@mantine/core';
+import { Carousel } from '@mantine/carousel';
 
 const data = [
   { value: 'a', label: 'Folder', children: [{ value: 'b', label: 'First' }, { value: 'c', label: 'Second' }] },
@@ -86,6 +87,17 @@ export function reference(element, scheme) {
       <div><M.MultiSelect data={['A','B']} defaultValue={['B']}/></div>
       <div><M.Autocomplete data={['A','B']} placeholder="Type here"/></div>
       <div><M.TagsInput label="Tags"/></div>
+      <div><M.FileInput label="Upload" placeholder="Choose"/></div>
+      <div><M.MaskInput label="Code" mask="99-AAA"/></div>
+      <div><M.PinInput length={4} defaultValue="123"/></div>
+      <div><M.PhoneInput label="Phone" defaultCountry="us"/></div>
+      <div><M.ColorSwatch color="#aabbcc" size={22}/></div>
+      <div><M.HueSlider value={120}/></div>
+      <div><M.AlphaSlider color="red" value={0.4}/></div>
+      <div><M.ColorWheel defaultValue={48}/></div>
+      <div><M.ColorPicker format="hexa" defaultValue="#228be6" swatches={['#f00','#0f0']}/></div>
+      <div><M.ColorInput label="Color" defaultValue="#228be6"/></div>
+      <div><Carousel withIndicators><Carousel.Slide>One</Carousel.Slide><Carousel.Slide>Two</Carousel.Slide><Carousel.Slide>Three</Carousel.Slide></Carousel></div>
     </M.MantineProvider>
   ));
 }

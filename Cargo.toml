@@ -55,14 +55,18 @@ full = ["dates", "schedule", "charts", "code-highlight", "emoji", "carousel", "l
 [dependencies.web-sys]
 workspace = true
 features = [
-    "Blob", "Clipboard", "CssStyleDeclaration", "DataTransfer", "Document",
+    "Blob", "BlobPropertyBag", "Clipboard", "CssStyleDeclaration", "DataTransfer", "Document",
     "DomRect", "DomTokenList", "DragEvent", "Element", "Event", "EventTarget",
     "File", "FileList", "FocusEvent", "HtmlButtonElement", "HtmlCollection",
-    "HtmlDialogElement", "HtmlElement", "HtmlInputElement", "HtmlSelectElement",
+    "HtmlAnchorElement", "HtmlDialogElement", "HtmlElement", "HtmlInputElement", "HtmlSelectElement",
     "HtmlTextAreaElement", "InputEvent", "KeyboardEvent", "MediaQueryList",
     "MouseEvent", "Navigator", "Node", "NodeList", "PointerEvent", "ResizeObserver",
     "ScrollBehavior", "ScrollIntoViewOptions", "ScrollLogicalPosition", "Selection",
-    "Storage", "TouchEvent", "Url", "Window",
+    "Storage", "TouchEvent", "Url", "Window", "MutationObserver", "MutationObserverInit",
+    "ClipboardEvent", "Range", "HtmlImageElement", "HtmlFormElement", "FocusOptions",
+    "WheelEvent", "HtmlVideoElement", "ScrollToOptions", "IntersectionObserver",
+    "IntersectionObserverEntry", "Performance", "DomRectList", "Text", "HtmlDocument",
+    "FileReader", "DataTransferItemList", "DataTransferItem", "PointerEventInit",
 ]
 
 [profile.dev]

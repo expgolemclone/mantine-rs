@@ -210,7 +210,7 @@ impl Field {
         );
         set(&mut vars, "--input-fz", &font_size(&self.size));
         set(&mut vars, "--input-radius", &crate::radius(&self.radius));
-        if multiline {
+        if multiline && self.name != "FileInput" {
             set(
                 &mut vars,
                 "--input-padding-y",
@@ -225,7 +225,7 @@ impl Field {
         let right_on = flag(right.is_some());
         let wrap = |pos: &'static str, child: AnyView| view! {<div class=self.class("section",css::SECTION) style=self.styles.css("section","") data-position=pos>{child}</div>};
         self.label_wrap(view!{
-            <div class=self.class("wrapper",css::WRAPPER) data-variant=self.variant.clone() data-size=self.size.clone()
+            <div class=self.class("wrapper",css::WRAPPER) id=format!("{}-wrapper",self.id) data-variant=self.variant.clone() data-size=self.size.clone()
                 style=self.styles.css("wrapper",&vars)
                 style:--input-margin-bottom=move||(!error.with(String::is_empty)||!success.with(String::is_empty)).then_some("calc(var(--mantine-spacing-xs) / 2)")
                 data-multiline=flag(multiline) data-pointer=flag(pointer)
@@ -398,7 +398,7 @@ impl InputControl {
                     attr:tabindex="-1" attr:aria-pressed=move||visible.get().to_string()
                     attr:aria-label=move||if visible.get(){"Hide password"}else{"Show password"}
                     on:mousedown=move|e|e.prevent_default()
-                    on:click=move|_|visible.update(|v|*v=!*v)>
+                    on:click=move|_|visible.update(|v| *v = !*v)>
                     <svg viewBox="0 0 256 256" style="width:var(--psi-icon-size);height:var(--psi-icon-size)" aria-hidden="true"
                         stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" fill="none">
                         <path d=eye_bounds stroke="none"/>

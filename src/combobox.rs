@@ -53,6 +53,9 @@ impl ComboboxStore {
             self.open()
         }
     }
+    pub fn set_target_id(self, target: impl Into<String>) {
+        self.target.set_value(target.into());
+    }
     pub fn target_id(self) -> String {
         self.target.get_value()
     }
@@ -592,7 +595,7 @@ impl Pick {
         } else {
             field.id.clone()
         };
-        store.target.set_value(target.clone());
+        store.set_target_id(target.clone());
         let opened = store.opened;
         let input = NodeRef::<leptos::html::Input>::new();
         let options = Memo::new(move |_| {
