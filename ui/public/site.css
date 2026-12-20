@@ -156,6 +156,7 @@ body.ui-home, body.ui-other { color: var(--ui-ink); font: 16px/1.55 var(--ui-fon
 .ui-example[aria-busy=true]::before { content: ""; display: block; height: 24px; width: 24px; border-radius: 50%; border: 3px solid var(--ui-well); border-top-color: var(--ui-em); animation: ui-spin .85s linear infinite; margin: auto; }
 @keyframes ui-spin { to { transform: rotate(360deg); } }
 .ui-frame { display: block; width: min(390px,100%); margin: auto; min-height: 130px; border: 0; background: var(--ui-ui); }
+.ui-stage:has([aria-expanded]) .ui-frame { min-height: 480px; }
 .ui-stage:has(.ui-frame) { padding: 15px; background: var(--ui-well); }
 .ui-single .ui-toolbar { position: sticky; top: 65px; z-index: 9; background: var(--ui-ui); }
 .ui-single .ui-stage:not([data-center]), .ui-single .ui-stage:not([data-center]) .ui-paper { padding: 0; }

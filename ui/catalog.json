@@ -9,12 +9,12 @@
           { "name": "DoubleNavbar", "title": "Navbar with 2 sections" },
           { "name": "NavbarLinksGroup", "title": "Collapsible links group", "width": 320 },
           { "name": "NavbarMinimal", "title": "Navbar with tooltips" },
-          { "name": "NavbarMinimalColored", "title": "Navbar with tooltips" },
+          { "name": "NavbarMinimalColored", "title": "Colored navbar with tooltips" },
           { "name": "NavbarNested", "title": "Navbar with nested links" },
           { "name": "NavbarSearch", "title": "Navbar with search" },
           { "name": "NavbarSegmented", "title": "Navbar with SegmentedControl" },
           { "name": "NavbarSimple", "title": "Simple navbar" },
-          { "name": "NavbarSimpleColored", "title": "Simple navbar" }
+          { "name": "NavbarSimpleColored", "title": "Simple colored navbar" }
         ]
       },
       {
@@ -222,7 +222,7 @@
         "examples": [
           { "name": "ContactUs", "title": "Contact us form", "width": 1000, "responsive": true },
           { "name": "GetInTouch", "title": "Get in touch form", "width": 800, "responsive": true },
-          { "name": "GetInTouchSimple", "title": "Get in touch form", "width": 620, "responsive": true }
+          { "name": "GetInTouchSimple", "title": "Simple contact form", "width": 620, "responsive": true }
         ]
       },
       {
@@ -267,7 +267,7 @@
         "id": "toc",
         "title": "Table of contents",
         "examples": [
-          { "name": "TableOfContents", "title": "Table of contents", "width": 280 },
+          { "name": "TableOfContents", "title": "Table of contents links", "width": 280 },
           { "name": "TableOfContentsFloating", "title": "Table of contents indicator", "width": 280 }
         ]
       },

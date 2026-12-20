@@ -88,13 +88,15 @@ function choose(index) {
 function filter() {
   if (!entries) return;
   const normalize = text => text.toLowerCase().replace(/[\s_-]+/g, "");
-  const words = field.value.trim().split(/\s+/).map(normalize);
+  const input = field.value.trim().toLowerCase();
+  const words = input.split(/\s+/).map(normalize);
   const query = words.join("");
   const list = entries.map(([title, category, link, name]) => {
     const main = normalize(title);
     const key = normalize(name);
     const tags = main + " " + key + " " + normalize(category);
-    const score = key === query || main === query ? 4 :
+    const score = title.toLowerCase() === input ? 6 :
+      key === query ? 5 : main === query ? 4 :
       main.startsWith(query) || key.startsWith(query) ? 3 :
       words.every(w => main.includes(w) || key.includes(w)) ? 2 : 1;
     return { title, category, link, tags, score };
