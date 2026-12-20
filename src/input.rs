@@ -228,7 +228,12 @@ impl Field {
         );
         set(&mut vars, "--input-fz", &font_size(&self.size));
         set(&mut vars, "--input-radius", &crate::radius(&self.radius));
-        if multiline && self.name != "FileInput" {
+        // Button inputs use multiline layout, but not the text editor's vertical padding.
+        let button = matches!(
+            self.name,
+            "FileInput" | "PickerInputBase" | "DateTimePicker"
+        ) || self.name.ends_with("PickerInput");
+        if multiline && !button {
             set(
                 &mut vars,
                 "--input-padding-y",

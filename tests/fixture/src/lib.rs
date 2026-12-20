@@ -178,6 +178,46 @@ fn Examples() -> impl IntoView {
                 <div><JsonViewer value=serde_json::json!({"title":"box","items":[1,2],"opts":{"enabled":true}}) with_line_numbers=true with_controls=true with_chevrons=true/></div>
                 <div><JsonViewer value=serde_json::json!([true,{"key":"text","n":3},null]) root_name="root" with_key_quotes=true with_types=true with_size=true with_border=true with_copy_button=true default_expand_depth=2/></div>
                 <div><JsonViewer value=serde_json::json!({"data":[1,2,3,4,5],"sample":"A😀Z"}) collapse_strings_after_length=2 group_arrays_after_length=2 default_expand_depth=2 with_copy=true/></div>
+                <div><Day date=date(2024,2,11) weekend=true selected=true size="md"/></div>
+                <div><PickerControl in_range=true size="lg">"2016"</PickerControl></div>
+                <div><CalendarHeader label="February" previous_disabled=true size="sm"/></div>
+                <div><Month default_date=date(2024,2,1) with_week_numbers=true hide_outside_dates=true/></div>
+                <div><YearsList default_date=date(2024,2,1) size="md"/></div>
+                <div><MonthsList default_date=date(2024,2,1) size="md"/></div>
+                <div><QuartersList default_date=date(2024,2,1) size="md"/></div>
+                <div><MiniCalendar default_date=date(2024,2,1) min_date=date(2024,2,1) number_of_days=5/></div>
+                <div><Calendar default_date=date(2024,2,1) with_native_level_select=true years_select_range=[2023,2026] size="xs"/></div>
+                <div><DatePicker default_date=date(2024,2,1) min_date=date(2024,2,1) max_date=date(2024,3,14) default_value=[date(2024,2,8),date(2024,2,14)] kind="range"/></div>
+                <div><WeekPicker default_date=date(2024,2,1) default_value=date(2024,2,12) first_day_of_week=1/></div>
+                <div><MonthPicker default_date=date(2024,2,1) default_value=vec![date(2024,2,1),date(2024,4,1)] kind="multiple"/></div>
+                <div><QuarterPicker default_date=date(2024,2,1) default_value=date(2024,1,1) size="md"/></div>
+                <div><YearPicker default_date=date(2024,2,1) default_value=date(2024,1,1) size="xs" min_date=date(2021,1,1)/></div>
+                <div><DatePicker default_date=date(2024,2,1) size="xs" hide_weekdays=true presets=vec![DatePreset::new("Leap day",date(2024,2,29))]/></div>
+                <div><TimeValue value="07:05:02" format="12h" with_seconds=true/></div>
+                <div><TimeInput default_value="14:38:45" min_time="08:45:00" max_time="18:00:00" with_seconds=true label="Time"/></div>
+                <div><TimeGrid data=vec!["08:45".to_string(),"12:00".into(),"14:15".into()] min_time="09:00" format="12h" default_value="14:15" allow_deselect=true/></div>
+                <div><TimePicker default_value="15:34:22" with_seconds=true format="12h" label="Time" with_dropdown=true clearable=true minutes_step=5/></div>
+                <div><TimePicker default_value="05:45" format="12h" label="Start"/></div>
+                <div><TimePicker default_value="125:30" kind="duration" label="Duration"/></div>
+                <div><MaskedDateInput label="Date" with_time=true with_seconds=true default_value="2024-02-29 07:32:10"/></div>
+                <div><MaskedDateInput label="Month" with_dropdown=false fields_order=[DateField::Year,DateField::Month,DateField::Day]/></div>
+                <div><DatePickerInput label="Birthday" clearable=true name="birthday" default_value=date(2024,2,29)/></div>
+                <div><WeekPickerInput label="Week" placeholder="Pick week"/></div>
+                <div><MonthPickerInput default_value=vec![date(2024,3,1),date(2024,5,1)] kind="multiple"/></div>
+                <div><QuarterPickerInput default_value=date(2024,5,1) label="Quarter"/></div>
+                <div><YearPickerInput default_value=[date(2023,1,1),date(2024,1,1)] kind="range" name="annual" clearable=true/></div>
+                <div><DateInput default_value=date(2024,2,10) label="Date" name="d" value_format="DD/MM/YYYY"/></div>
+                <div><InlineDateTimePicker default_value=date(2024,2,29).and_hms_opt(13,32,47).unwrap() with_seconds=true/></div>
+                <div><InlineDateTimePicker kind="range" default_value=[date(2024,2,20).and_hms_opt(7,45,0).unwrap(),date(2024,2,26).and_hms_opt(18,30,0).unwrap()] full_width=false allow_single_date_in_range=true/></div>
+                <div><DateTimePicker name="meeting" label="Meeting" clearable=true with_seconds=true default_value=date(2024,2,25).and_hms_opt(10,30,5).unwrap() min_date=date(2024,2,22).and_hms_opt(9,0,0).unwrap()/></div>
+                <div><DateTimePicker name="period" placeholder="Pick a period" kind="range" default_time_value="08:30" default_date=date(2024,2,15)/></div>
+                <div><DatesProvider settings=DatesSettings{consistent_weeks:true,..Default::default()}><DatePicker default_date=date(2024,2,1) number_of_columns=2 first_day_of_week=0 with_week_numbers=true size="xs"/></DatesProvider></div>
+                <div><MonthPickerInput default_value=date(2024,8,1) dropdown_type="modal" label="Month" name="modal-month"/></div>
+                <div><TimePicker label="Presets" with_dropdown=true presets=vec![TimePresetGroup{label:"Afternoon".into(),times:vec!["13:45".into(),"16:30".into()]}] options=SpinOptions{close_dropdown_on_preset_select:true,..Default::default()}/></div>
+                <div><DateInput name="stamp" label="Stamp" with_time=true value_format="DD/MM/YYYY HH:mm:ss" default_value=date(2024,5,2) default_time=parse_time("15:35:22").unwrap()/></div>
+                <div><MaskedDateInput name="bounds" default_value="2024-01-02" min_date=date(2024,1,1) max_date=date(2024,2,29) date_separator="." with_dropdown=false/></div>
+                <div><DatePickerInput label="Range" name="readonly-range" readonly=true clearable=true default_value=[date(2024,6,2),date(2024,6,7)] kind="range" label_separator="to"/></div>
+                <div><WeekPickerInput label="Week" name="weekly" first_day_of_week=0 default_value=date(2024,6,2)/></div>
             </main>
             <aside id="actions">
                 <button id="gallery-open" on:click=move|_|gallery.open(vec![

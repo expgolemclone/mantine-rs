@@ -280,3 +280,83 @@ fn rust_highlighter_retains_source_and_distinguishes_syntax() {
         assert!(output.tokens.windows(2).any(|w| w[0].style != w[1].style));
     });
 }
+
+#[cfg(feature = "dates")]
+#[test]
+fn leap_weeks_and_quarters_span_calendar_boundaries() {
+    use mantine::{
+        date, format_date, get_end_of_week, get_month_days, get_quarter_start, get_start_of_week,
+        parse_date, shift_month, week_number,
+    };
+    let feb = date(2024, 2, 29);
+    let rows = get_month_days(feb, 1, false);
+    assert_eq!(rows.len(), 5);
+    assert_eq!(rows.first().unwrap()[0], date(2024, 1, 29));
+    assert_eq!(rows.last().unwrap()[6], date(2024, 3, 3));
+    assert_eq!(get_month_days(date(2021, 2, 1), 1, false).len(), 4);
+    assert_eq!(get_month_days(date(2021, 2, 1), 1, true).len(), 6);
+    assert_eq!(get_start_of_week(date(2025, 1, 1), 0), date(2024, 12, 29));
+    assert_eq!(get_end_of_week(date(2025, 1, 1), 1), date(2025, 1, 5));
+    assert_eq!(
+        week_number(&get_month_days(date(2025, 1, 1), 0, false)[0]),
+        1
+    );
+    assert_eq!(get_quarter_start(feb), date(2024, 1, 1));
+    assert_eq!(shift_month(feb, 12), date(2025, 2, 28));
+    assert_eq!(
+        format_date(feb, "[Q]Q DD MMMM YYYY", "en"),
+        "Q1 29 February 2024"
+    );
+    for pattern in ["MM/DD/YYYY", "MMMM D, YYYY", "DD.MM.YYYY", "YYYY年M月D日"] {
+        assert_eq!(
+            parse_date(&format_date(feb, pattern, "en"), pattern, "en"),
+            Some(feb)
+        );
+    }
+    assert!(parse_date("February 29, 2023", "MMMM D, YYYY", "en").is_none());
+    let dt = feb.and_hms_opt(19, 31, 23).unwrap();
+    for pattern in [
+        "DD/MM/YYYY HH:mm:ss",
+        "MMMM D, YYYY h:mm:ss A",
+        "YYYY-MM-DD[T]HH:mm:ss",
+    ] {
+        assert_eq!(
+            mantine::parse_date_time(&mantine::format_date_time(dt, pattern, "en"), pattern, "en"),
+            Some(dt)
+        );
+    }
+    assert!(mantine::parse_date_time("2024-03-01T25:30:00", "YYYY-MM-DD", "en").is_none());
+}
+#[cfg(feature = "dates")]
+#[test]
+fn date_selection_and_time_intervals() {
+    use mantine::{DatePickerType, DateValue, date, format_time, get_time_range, parse_time};
+    let a = date(2024, 3, 4);
+    let b = date(2024, 3, 17);
+    let mut v = DateValue::empty(DatePickerType::Range);
+    v.select(b, false, false);
+    v.select(a, false, false);
+    assert_eq!(v, DateValue::Range(Some(a), Some(b)));
+    v.select(a, false, false);
+    v.select(a, false, false);
+    assert!(v.is_empty());
+    v.select(b, false, true);
+    v.select(b, false, true);
+    assert_eq!(v, DateValue::Range(Some(b), Some(b)));
+    let mut m = DateValue::Multiple(vec![a, b]);
+    m.select(b, false, false);
+    assert_eq!(m, DateValue::Multiple(vec![a]));
+    assert_eq!(
+        get_time_range("11:59:10", "12:00:00", "00:00:25"),
+        ["11:59:10", "11:59:35", "12:00:00"]
+    );
+    assert!(get_time_range("08:00", "09:00", "00:00").is_empty());
+    assert_eq!(
+        format_time(parse_time("00:03").unwrap(), true, false, "am", "pm"),
+        "12:03 am"
+    );
+    assert_eq!(
+        format_time(parse_time("12:03").unwrap(), true, true, "am", "pm"),
+        "12:03:00 pm"
+    );
+}

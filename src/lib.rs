@@ -90,3 +90,7 @@ pub use lightbox::*;
 mod code_highlight;
 #[cfg(feature = "code-highlight")]
 pub use code_highlight::*;
+#[cfg(feature = "dates")]
+mod dates;
+#[cfg(feature = "dates")]
+pub use dates::*;

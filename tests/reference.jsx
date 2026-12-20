@@ -2,6 +2,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import * as M from '@mantine/core';
+import { DatesProvider, Day, PickerControl, CalendarHeader, Month, MonthsList, QuartersList, YearsList, MiniCalendar, Calendar, DatePicker, WeekPicker, MonthPicker, QuarterPicker, YearPicker, TimeValue, TimeInput, TimeGrid, TimePicker, MaskedDateInput, DatePickerInput, MonthPickerInput, QuarterPickerInput, YearPickerInput, WeekPickerInput, DateInput, InlineDateTimePicker, DateTimePicker } from '@mantine/dates';
 import { CodeHighlight, InlineCodeHighlight, CodeHighlightTabs, Diff, JsonViewer } from '@mantine/code-highlight';
 import { EmojiPicker, EmojiPickerInput } from '@mantine/emoji';
 import { Notifications } from '@mantine/notifications';
@@ -136,6 +137,46 @@ export function reference(element, scheme) {
       <div><JsonViewer value={{title:"box",items:[1,2],opts:{enabled:true}}} withLineNumbers withControls withChevrons/></div>
       <div><JsonViewer value={[true,{key:"text",n:3},null]} rootName="root" withKeyQuotes withTypes withSize withBorder withCopyButton defaultExpandDepth={2}/></div>
       <div><JsonViewer value={{data:[1,2,3,4,5],sample:"A😀Z"}} collapseStringsAfterLength={2} groupArraysAfterLength={2} defaultExpandDepth={2} withCopy/></div>
+      <div><Day date="2024-02-11" weekend selected size="md"/></div>
+      <div><PickerControl inRange size="lg">2016</PickerControl></div>
+      <div><CalendarHeader label="February" previousDisabled size="sm"/></div>
+      <div><Month month='2024-02-01' withWeekNumbers hideOutsideDates/></div>
+      <div><YearsList decade='2024-02-01' size="md"/></div>
+      <div><MonthsList year='2024-02-01' size="md"/></div>
+      <div><QuartersList year='2024-02-01' size="md"/></div>
+      <div><MiniCalendar defaultDate='2024-02-01' minDate='2024-02-01' numberOfDays={5}/></div>
+      <div><Calendar defaultDate='2024-02-01' withNativeLevelSelect yearsSelectRange={[2023,2026]} size="xs"/></div>
+      <div><DatePicker defaultDate='2024-02-01' minDate='2024-02-01' maxDate="2024-03-14" defaultValue={["2024-02-08","2024-02-14"]} type="range"/></div>
+      <div><WeekPicker defaultDate='2024-02-01' defaultValue="2024-02-12" firstDayOfWeek={1}/></div>
+      <div><MonthPicker defaultDate='2024-02-01' defaultValue={["2024-02-01","2024-04-01"]} type="multiple"/></div>
+      <div><QuarterPicker defaultDate='2024-02-01' defaultValue="2024-01-01" size="md"/></div>
+      <div><YearPicker defaultDate='2024-02-01' defaultValue="2024-01-01" size="xs" minDate="2021-01-01"/></div>
+      <div><DatePicker defaultDate='2024-02-01' size="xs" hideWeekdays presets={[{label:"Leap day",value:"2024-02-29"}]}/></div>
+      <div><TimeValue value="07:05:02" format="12h" withSeconds/></div>
+      <div><TimeInput defaultValue="14:38:45" minTime="08:45:00" maxTime="18:00:00" withSeconds label="Time"/></div>
+      <div><TimeGrid data={["08:45","12:00","14:15"]} minTime="09:00" defaultValue="14:15" format="12h" allowDeselect/></div>
+      <div><TimePicker defaultValue="15:34:22" withSeconds format="12h" label="Time" withDropdown clearable minutesStep={5}/></div>
+      <div><TimePicker defaultValue="05:45" format="12h" label="Start"/></div>
+      <div><TimePicker defaultValue="125:30" type="duration" label="Duration"/></div>
+      <div><MaskedDateInput label="Date" withTime withSeconds defaultValue="2024-02-29 07:32:10"/></div>
+      <div><MaskedDateInput label="Month" withDropdown={false} fieldsOrder={["year","month","day"]}/></div>
+      <div><DatePickerInput label="Birthday" clearable name="birthday" defaultValue="2024-02-29"/></div>
+      <div><WeekPickerInput label="Week" placeholder="Pick week"/></div>
+      <div><MonthPickerInput defaultValue={["2024-03-01","2024-05-01"]} type="multiple"/></div>
+      <div><QuarterPickerInput defaultValue="2024-05-01" label="Quarter"/></div>
+      <div><YearPickerInput defaultValue={["2023-01-01","2024-01-01"]} type="range" name="annual" clearable/></div>
+      <div><DateInput defaultValue="2024-02-10" label="Date" name="d" valueFormat="DD/MM/YYYY"/></div>
+      <div><InlineDateTimePicker defaultValue="2024-02-29 13:32:47" withSeconds/></div>
+      <div><InlineDateTimePicker type="range" defaultValue={["2024-02-20 07:45:00","2024-02-26 18:30:00"]} fullWidth={false} allowSingleDateInRange/></div>
+      <div><DateTimePicker name="meeting" label="Meeting" clearable withSeconds defaultValue="2024-02-25 10:30:05" minDate="2024-02-22 09:00:00"/></div>
+      <div><DateTimePicker name="period" placeholder="Pick a period" type="range" defaultTimeValue="08:30" defaultDate="2024-02-15"/></div>
+      <div><DatesProvider settings={{consistentWeeks:true}}><DatePicker defaultDate="2024-02-01" numberOfColumns={2} firstDayOfWeek={0} withWeekNumbers size="xs"/></DatesProvider></div>
+      <div><MonthPickerInput defaultValue="2024-08-01" dropdownType="modal" label="Month" name="modal-month"/></div>
+      <div><TimePicker label="Presets" withDropdown presets={[{label:"Afternoon",values:["13:45","16:30"]}]} closeDropdownOnPresetSelect/></div>
+      <div><DateInput name="stamp" label="Stamp" withTime valueFormat="DD/MM/YYYY HH:mm:ss" defaultValue="2024-05-02 15:35:22"/></div>
+      <div><MaskedDateInput name="bounds" defaultValue="2024-01-02" minDate="2024-01-01" maxDate="2024-02-29" dateSeparator="." withDropdown={false}/></div>
+      <div><DatePickerInput label="Range" name="readonly-range" readOnly clearable defaultValue={["2024-06-02","2024-06-07"]} type="range" labelSeparator="to"/></div>
+      <div><WeekPickerInput label="Week" name="weekly" firstDayOfWeek={0} defaultValue="2024-06-02"/></div>
     </M.MantineProvider>
   ));
 }
