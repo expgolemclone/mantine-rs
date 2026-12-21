@@ -639,7 +639,7 @@ pub fn CompareSlider(
     };
     let drag = Drag::new(
         disabled,
-        move |p| update(if vertical { p.y } else { p.ratio(false) } * 100.),
+        move |p| update(if vertical { p.y() } else { p.ratio(false) } * 100.),
         None,
     );
     let orientation = if vertical { "vertical" } else { "horizontal" };

@@ -495,7 +495,7 @@ impl PickColor {
         };
         let drag = Drag::new(
             self.disabled,
-            move |pt| update(100. * pt.x, 100. * (1. - pt.y)),
+            move |pt| update(100. * pt.x(), 100. * (1. - pt.y())),
             Some(Callback::new(move |_| self.finish())),
         );
         let key = move |e: web_sys::KeyboardEvent| {

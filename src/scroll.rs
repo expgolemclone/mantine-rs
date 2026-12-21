@@ -23,13 +23,7 @@ struct Metrics {
 impl Metrics {
     fn read(el: &Element) -> Self {
         Self {
-            // The stable web-sys scroll getters truncate fractional CSS pixels at non-default zoom.
-            pos: ["scrollLeft", "scrollTop"].map(|key| {
-                js_sys::Reflect::get(el, &key.into())
-                    .ok()
-                    .and_then(|value| value.as_f64())
-                    .unwrap_or_default()
-            }),
+            pos: ["scrollLeft", "scrollTop"].map(|key| dom::coordinate(el, key)),
             client: [el.client_width(), el.client_height()],
             scroll: [el.scroll_width(), el.scroll_height()],
             rtl: dom::rtl(el),
@@ -90,8 +84,8 @@ impl Track {
         } else {
             (
                 el.client_width(),
-                padding("padding-inline-start"),
-                padding("padding-inline-end"),
+                padding("padding-left"),
+                padding("padding-right"),
             )
         };
         let size = f64::from(size);
@@ -198,29 +192,40 @@ impl ScrollState {
                 if let Some(v) = self.viewport.get_untracked() {
                     let m = self.metrics.get_untracked();
                     let rail = track.get_untracked();
-                    let (length, offset) = rail.thumb(m, i);
-                    let pointer =
-                        rail.size * if vertical { p.y } else { p.ratio(false) } - rail.start;
-                    if p.start {
-                        let at = pointer - offset;
-                        grab.set_value(if (0.0..=length).contains(&at) {
-                            at
-                        } else {
-                            length / 2.
-                        });
-                    }
-                    let pos = ((pointer - grab.get_value()) / (rail.inner - length).max(1.))
-                        .clamp(0., 1.)
-                        * f64::from(m.max(i));
-                    if vertical {
-                        v.scroll_to_with_x_and_y(m.pos[0], pos);
+                    let (length, _) = rail.thumb(m, i);
+                    let at = grab.get_value();
+                    let start = rail.start + if at == 0. { length / 2. } else { at };
+                    let max = f64::from(m.max(i));
+                    let travel = rail.inner - length;
+                    let pos = if travel == 0. {
+                        0.
                     } else {
-                        v.scroll_to_with_x_and_y(if m.rtl { -pos } else { pos }, m.pos[1]);
+                        (p.offset[i] - start) * (max / travel)
+                    };
+                    let options = ScrollToOptions::new();
+                    if vertical {
+                        options.set_top(pos);
+                    } else {
+                        options.set_left(if m.rtl { pos - max } else { pos });
                     }
+                    v.scroll_to_with_scroll_to_options(&options);
                 }
             },
             None,
         );
+        let down = move |e: PointerEvent| {
+            if drag.active.get_untracked().is_some() {
+                return;
+            }
+            let target: Element = event_target(&e);
+            // The thumb's actual bounds include fractional padding and its CSS transform.
+            grab.set_value(if target.has_attribute("data-mantine-scrollbar") {
+                0.
+            } else {
+                dom::pointer_offset(&e, &target.get_bounding_client_rect())[i]
+            });
+            drag.down(e);
+        };
         Effect::new(move |_| {
             if let Some(el) = drag.node.get() {
                 let node = el.clone();
@@ -278,8 +283,8 @@ impl ScrollState {
                 data-state=state data-hidden=move||flag(self.kind=="never" || self.present_only && !has_thumb.get())
                 data-vertical-scrollbar-position=(!self.position.is_empty()).then_some(self.position)
                 on:pointerenter=move|_|hover(true) on:pointerleave=move|_|hover(false)
-                on:pointerdown=move|e|drag.down(e) on:pointermove=move|e|drag.moved(e,false)
-                on:pointerup=move|e|drag.end(e) on:lostpointercapture=move|e|drag.end(e)
+                on:pointerdown=down on:pointermove=move|e|drag.moved(e,false)
+                on:pointerup=move|e|drag.end(e) on:pointercancel=move|e|drag.end(e) on:lostpointercapture=move|e|drag.end(e)
                 on:wheel=move|e|{
                     if let Some(v)=self.viewport.get_untracked(){
                         let m=Metrics::read(&v);

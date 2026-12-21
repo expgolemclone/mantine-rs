@@ -152,27 +152,48 @@ pub(crate) fn navigate_from(
     }
 }
 
-#[derive(Clone, Copy, Default)]
+// Stable web-sys getters round or truncate fractional pointer and scroll coordinates.
+pub(crate) fn coordinate(obj: &wasm_bindgen::JsValue, key: &str) -> f64 {
+    js_sys::Reflect::get(obj, &key.into())
+        .ok()
+        .and_then(|value| value.as_f64())
+        .unwrap_or_default()
+}
+
+pub(crate) fn pointer_offset(e: &web_sys::PointerEvent, rect: &web_sys::DomRect) -> [f64; 2] {
+    [
+        coordinate(e, "clientX") - rect.left(),
+        coordinate(e, "clientY") - rect.top(),
+    ]
+}
+
+#[derive(Clone, Copy)]
 pub(crate) struct Point {
-    pub x: f64,
-    pub y: f64,
-    pub dx: f64,
-    pub dy: f64,
-    pub rtl: bool,
+    pub offset: [f64; 2],
+    size: [f64; 2],
+    rtl: bool,
     pub start: bool,
 }
 impl Point {
+    pub fn x(self) -> f64 {
+        (self.offset[0] / self.size[0]).clamp(0., 1.)
+    }
+    pub fn y(self) -> f64 {
+        (self.offset[1] / self.size[1]).clamp(0., 1.)
+    }
     pub fn ratio(self, vertical: bool) -> f64 {
         if vertical {
-            1. - self.y
+            1. - self.y()
         } else if self.rtl {
-            1. - self.x
+            1. - self.x()
         } else {
-            self.x
+            self.x()
         }
     }
     pub fn angle(self) -> f64 {
-        (self.dy.atan2(self.dx).to_degrees() + 90.).rem_euclid(360.)
+        let dx = self.offset[0] - self.size[0] / 2.;
+        let dy = self.offset[1] - self.size[1] / 2.;
+        (dy.atan2(dx).to_degrees() + 90.).rem_euclid(360.)
     }
 }
 pub(crate) fn rtl(el: &Element) -> bool {
@@ -208,16 +229,13 @@ impl Drag {
     pub fn point(self, e: &web_sys::PointerEvent, start: bool) -> Option<Point> {
         let root = self.node.get_untracked()?;
         let rect = root.get_bounding_client_rect();
-        if rect.width() <= 0. || rect.height() <= 0. {
+        let size = [rect.width(), rect.height()];
+        if size[0] <= 0. || size[1] <= 0. {
             return None;
         }
-        let dx = f64::from(e.client_x()) - rect.left();
-        let dy = f64::from(e.client_y()) - rect.top();
         Some(Point {
-            x: (dx / rect.width()).clamp(0., 1.),
-            y: (dy / rect.height()).clamp(0., 1.),
-            dx: dx - rect.width() / 2.,
-            dy: dy - rect.height() / 2.,
+            offset: pointer_offset(e, &rect),
+            size,
             rtl: rtl(&root),
             start,
         })

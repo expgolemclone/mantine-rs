@@ -234,6 +234,9 @@ async function compare() {
   key(carousel, 'End');
   await tick();
   expect(carousel.querySelector('[aria-label="Next slide"]').ariaDisabled === 'true', 'carousel last slide');
+  const pointer = (node, type, clientY, clientX = 0) => node.dispatchEvent(new PointerEvent(type, {
+    pointerId: 1, pointerType: 'mouse', isPrimary: true, button: 0, clientX, clientY, bubbles: true, cancelable: true,
+  }));
   const viewports = [viewport(react), viewport(rust)];
   for (const area of viewports) area.scrollTop = area.scrollHeight;
   await frames();
@@ -241,6 +244,17 @@ async function compare() {
   const [referenceEnd, rustEnd] = viewports.map(thumbEnd);
   expect(viewports[1].scrollTop > 0 && Math.abs(referenceEnd - rustEnd) <= 0.1,
     `scroll thumb at bottom: ${referenceEnd} vs ${rustEnd}`);
+  const [referenceScroll, rustScroll] = viewports.map(area => {
+    const handle = thumb(area);
+    const start = handle.getBoundingClientRect().top + 3.25;
+    pointer(handle, 'pointerdown', start);
+    pointer(handle, 'pointermove', start - 14.75);
+    pointer(handle, 'pointerup', start - 14.75);
+    pointer(handle, 'lostpointercapture', start - 14.75);
+    return area.scrollTop;
+  });
+  expect(referenceScroll > 0 && referenceScroll < viewports[0].scrollHeight - viewports[0].clientHeight &&
+    Math.abs(referenceScroll - rustScroll) <= 0.1, `scroll thumb drag: ${referenceScroll} vs ${rustScroll}`);
   function scrollToWorkshop(root) {
     const week = root.querySelector('.mantine-ResourcesWeekView-resourcesWeekView');
     const area = week.querySelector('.mantine-ScrollArea-viewport');
@@ -285,9 +299,6 @@ async function compare() {
   const previews = await dragAppointment(rust);
   expect(blocked[0] && !allowed[0] && JSON.stringify(previews) === JSON.stringify([blocked, allowed]),
     'schedule preview placement, duration and overlap: ' + JSON.stringify(previews));
-  const pointer = (node, type, clientY, clientX = 0) => node.dispatchEvent(new PointerEvent(type, {
-    pointerId: 41, button: 0, clientX, clientY, bubbles: true, cancelable: true,
-  }));
   async function resizeAppointment(root) {
     const grid = root.querySelector('.mantine-DayView-dayViewTimeSlots');
     const event = grid.querySelector('[data-event-id="a"]');
