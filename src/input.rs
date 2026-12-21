@@ -387,7 +387,7 @@ impl InputControl {
         let has_success =
             move || flag(error.with(String::is_empty) && !success.with(String::is_empty));
         let input_class = if password {
-            password::INNER_INPUT.into()
+            field.styles.classes("innerInput", password::INNER_INPUT)
         } else {
             field.class("input", css::INPUT)
         };
@@ -400,9 +400,10 @@ impl InputControl {
             }
         };
         let variant = (!password).then(|| field.variant.clone());
+        let part = if password { "innerInput" } else { "input" };
         let input = view! {
             <input node_ref=node_ref id=field.id.clone() aria-label=opt(aria_label) class=input_class
-                style=field.styles.css("input","") name=opt(name) autocomplete=opt(autocomplete)
+                style=field.styles.css(part,"") name=opt(name) autocomplete=opt(autocomplete)
                 type=move||if password && visible.get(){"text".to_owned()}else{input_type.clone()}
                 required=required readonly=move||readonly.get() autofocus=autofocus maxlength=max_length
                 placeholder=opt(placeholder) disabled=move||disabled.get() data-disabled=move||flag(disabled.get())
@@ -413,28 +414,42 @@ impl InputControl {
         };
         let control = if password {
             view!{
-            <div class=join(&[password::INPUT,&field.class("input",css::INPUT)])
+            <div class=field.class("input",&join(&[password::INPUT,css::INPUT])) style=field.styles.css("input","")
                 data-error=has_error data-variant=field.variant.clone() data-disabled=move||flag(disabled.get())>{input}</div>
         }.into_any()
         } else {
             input.into_any()
         };
-        let eye_bounds = "M0 0h256v256H0z";
-        let eye = "M128 56c-80 0-112 72-112 72s32 72 112 72 112-72 112-72-32-72-112-72z";
         let end = if password {
+            const EYE_BOUNDS: &str = "M0 0h256v256H0z";
+            let toggle = Styles::default()
+                .class(
+                    "root",
+                    field
+                        .styles
+                        .classes("visibilityToggle", password::VISIBILITY_TOGGLE),
+                )
+                .style("root", field.styles.css("visibilityToggle", ""));
             RightSection::Static(Some(view!{
-                <ActionIcon variant="subtle" color="gray" disabled=disabled
-                    styles=Styles::default().class("root",password::VISIBILITY_TOGGLE)
+                <ActionIcon variant="subtle" color="gray" disabled=disabled radius=field.radius.clone() styles=toggle
                     attr:tabindex="-1" attr:aria-pressed=move||visible.get().to_string()
                     attr:aria-label=move||if visible.get(){"Hide password"}else{"Show password"}
                     on:mousedown=move|e|e.prevent_default()
                     on:click=move|_|visible.update(|v| *v = !*v)>
                     <svg viewBox="0 0 256 256" style="width:var(--psi-icon-size);height:var(--psi-icon-size)" aria-hidden="true"
-                        stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" fill="none">
-                        <path d=eye_bounds stroke="none"/>
-                        <path d=eye/>
-                        <circle cx=128 cy=128 r=40/>
-                        {move||visible.get().then(||view!{<path d="M32 32L224 224"/>})}
+                        stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">
+                        <path d=EYE_BOUNDS stroke="none" fill="none"/>
+                        {move||if visible.get() {
+                            view!{
+                                <path fill="none" d="M48 40l160 176M154.91 157.6a40 40 0 01-53.82-59.2M135.53 88.71a40 40 0 0132.3 35.53"/>
+                                <path fill="none" d="M208.61 169.1C230.41 149.58 240 128 240 128s-32-72-112-72a126 126 0 00-20.68 1.68M74 68.6C33.23 89.24 16 128 16 128s32 72 112 72a118.05 118.05 0 0054-12.6"/>
+                            }.into_any()
+                        } else {
+                            view!{
+                                <path fill="none" d="M128 56c-80 0-112 72-112 72s32 72 112 72 112-72 112-72-32-72-112-72z"/>
+                                <circle cx=128 cy=128 r=40 fill="none"/>
+                            }.into_any()
+                        }}
                     </svg>
                 </ActionIcon>
             }.into_any()))
@@ -528,6 +543,110 @@ text_field!(Input, "text");
 text_field!(TextInput, "text");
 text_field!(PasswordInput, "password");
 
+// Measure a detached copy rather than shrinking the live input, which moves the caret
+// and scrolls its ancestors. Copy computed lengths so scrollHeight rounds as in Mantine.
+fn autosize_textarea(
+    node: NodeRef<leptos::html::Textarea>,
+    value: RwSignal<String>,
+    min_rows: usize,
+    max_rows: Option<usize>,
+) {
+    use gloo_events::EventListener;
+    use wasm_bindgen::JsCast;
+
+    Effect::new(move |_| {
+        let Some(el) = node.get() else { return };
+        let Ok(Some(style)) = window().get_computed_style(&el) else {
+            return;
+        };
+        let mirror = document()
+            .create_element("textarea")
+            .unwrap()
+            .unchecked_into::<web_sys::HtmlTextAreaElement>();
+        let sizing = web_sys::HtmlElement::style(&mirror);
+        sizing.set_css_text("position:absolute;visibility:hidden;top:0;right:0;display:block;overflow:hidden;height:0;min-height:0;max-height:none");
+        let change = Trigger::new();
+        let mut width = el.offset_width();
+        let observed = el.clone();
+        crate::dom::observe(&[&el], move || {
+            let next = observed.offset_width();
+            if width != next {
+                width = next;
+                change.notify();
+            }
+        });
+        StoredValue::new_local(EventListener::new(&window(), "resize", move |_| {
+            change.notify()
+        }));
+        StoredValue::new_local(EventListener::new(
+            &document().fonts(),
+            "loadingdone",
+            move |_| change.notify(),
+        ));
+        if let Some(form) = el.form() {
+            StoredValue::new_local(EventListener::new(&form, "reset", move |_| {
+                request_animation_frame(move || {
+                    if let Some(el) = node.get_untracked() {
+                        value.set(el.value());
+                    }
+                });
+            }));
+        }
+        Effect::new(move |_| {
+            change.track();
+            value.track();
+            for name in [
+                "width",
+                "box-sizing",
+                "border-width",
+                "padding",
+                "font-family",
+                "font-size",
+                "font-style",
+                "font-weight",
+                "letter-spacing",
+                "line-height",
+                "tab-size",
+                "text-indent",
+                "text-rendering",
+                "text-transform",
+                "word-break",
+                "word-spacing",
+                "scrollbar-gutter",
+            ] {
+                let _ =
+                    sizing.set_property(name, &style.get_property_value(name).unwrap_or_default());
+            }
+            let px = |name| crate::dom::css_px(&style, name);
+            let padding = px("padding-top") + px("padding-bottom");
+            let border = px("border-top-width") + px("border-bottom-width");
+            let mut text = el.value();
+            if text.is_empty() {
+                text = el.placeholder();
+            }
+            let body = document().body().unwrap();
+            let _ = body.append_child(&mirror);
+            mirror.set_value(if text.is_empty() { "x" } else { &text });
+            let content = f64::from(mirror.scroll_height()) - padding;
+            mirror.set_value("x");
+            let row = f64::from(mirror.scroll_height()) - padding;
+            mirror.remove();
+            let mut height = content.max(row * min_rows as f64);
+            if let Some(max) = max_rows {
+                height = height.min(row * max as f64);
+            }
+            if style.get_property_value("box-sizing").as_deref() == Ok("border-box") {
+                height += padding + border;
+            }
+            let _ = web_sys::HtmlElement::style(&el).set_property_with_priority(
+                "height",
+                &format!("{height}px"),
+                "important",
+            );
+        });
+    });
+}
+
 #[component]
 pub fn Textarea(
     #[prop(optional, into)] id: Option<String>,
@@ -547,7 +666,8 @@ pub fn Textarea(
     #[prop(optional, into)] readonly: Signal<bool>,
     #[prop(optional)] required: bool,
     #[prop(optional)] autosize: bool,
-    #[prop(default = 2)] rows: usize,
+    #[prop(optional)] rows: Option<usize>,
+    #[prop(optional)] max_rows: Option<usize>,
     #[prop(optional)] on_input: Option<Callback<String>>,
     #[prop(optional)] on_blur: Option<Callback<()>>,
     #[prop(optional)] styles: Styles,
@@ -568,18 +688,16 @@ pub fn Textarea(
     };
     let value = value.unwrap_or_else(|| RwSignal::new(default_value));
     let has_error = move || flag(!error.with(String::is_empty));
-    let css = if autosize {
-        format!(
-            "field-sizing:content;min-height:calc({rows}lh + 2 * var(--input-padding-y));resize:none"
-        )
-    } else {
-        String::new()
-    };
-    let control = view! {<textarea id=field.id.clone() name=opt(name) aria-label=opt(aria_label) aria-describedby=field.described()
-    class=field.class("input",css::INPUT) style=field.styles.css("input",&css)
+    let node = NodeRef::<leptos::html::Textarea>::new();
+    if autosize {
+        autosize_textarea(node, value, rows.unwrap_or(1), max_rows);
+    }
+    let control = view! {<textarea node_ref=node id=field.id.clone() name=opt(name) aria-label=opt(aria_label) aria-describedby=field.described()
+    class=field.class("input",css::INPUT) style=field.styles.css("input","")
     data-variant=field.variant.clone() data-error=has_error aria-invalid=has_error rows=rows
+    data-no-overflow=flag(autosize&&max_rows.is_none())
     placeholder=opt(placeholder) required=required readonly=move||readonly.get() disabled=move||disabled.get()
-    prop:value=move||value.get() on:input=move|ev|{
+    prop:defaultValue=value.get_untracked() prop:value=move||value.get() on:input=move|ev|{
         let next=event_target_value(&ev);
         value.set(next.clone());
         if let Some(f)=on_input{f.run(next);}

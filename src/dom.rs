@@ -47,6 +47,15 @@ pub(crate) fn watch_children(el: &Element, change: impl FnMut() + 'static) {
     });
 }
 
+pub(crate) fn css_px(style: &web_sys::CssStyleDeclaration, name: &str) -> f64 {
+    style
+        .get_property_value(name)
+        .unwrap_or_default()
+        .trim_end_matches("px")
+        .parse()
+        .unwrap_or_default()
+}
+
 pub(crate) fn focus(el: &Element) {
     if let Some(el) = el.dyn_ref::<web_sys::HtmlElement>() {
         let _ = el.focus();

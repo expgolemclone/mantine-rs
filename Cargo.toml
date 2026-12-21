@@ -63,7 +63,7 @@ workspace = true
 features = [
     "Blob", "BlobPropertyBag", "Clipboard", "CssStyleDeclaration", "DataTransfer", "Document",
     "DomRect", "DomTokenList", "DragEvent", "Element", "Event", "EventTarget",
-    "File", "FileList", "FocusEvent", "HtmlButtonElement", "HtmlCollection",
+    "File", "FileList", "FocusEvent", "FontFaceSet", "HtmlButtonElement", "HtmlCollection",
     "HtmlAnchorElement", "HtmlDialogElement", "HtmlElement", "HtmlInputElement", "HtmlSelectElement",
     "HtmlTextAreaElement", "InputEvent", "KeyboardEvent", "MediaQueryList",
     "MouseEvent", "Navigator", "Node", "NodeList", "PointerEvent", "ResizeObserver",

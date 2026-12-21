@@ -1,4 +1,5 @@
 use crate::{
+    ScrollArea,
     classes::{data_list, table as css},
     theme::*,
 };
@@ -78,15 +79,28 @@ pub fn Table(
 pub fn TableScrollContainer(
     #[prop(into)] min_width: String,
     #[prop(optional, into)] max_height: String,
-    #[prop(default="auto".into(),into)] overflow: String,
+    #[prop(optional, into)] overflow: String,
+    #[prop(optional)] styles: Styles,
     children: Children,
 ) -> impl IntoView {
-    let mut style = format!(
-        "--table-min-width:{};--table-overflow:{overflow};",
-        length(&min_width)
-    );
-    set(&mut style, "--table-max-height", &length(&max_height));
-    view! {<div class=css::SCROLL_CONTAINER style=style><div class=css::SCROLL_CONTAINER_INNER>{children()}</div></div>}
+    let styles = styles.resolve("TableScrollContainer");
+    let mut vars = String::new();
+    set(&mut vars, "--table-min-width", &length(&min_width));
+    set(&mut vars, "--table-max-height", &length(&max_height));
+    set(&mut vars, "--table-overflow", &overflow);
+    let class = styles.classes("scrollContainer", css::SCROLL_CONTAINER);
+    let style = styles.css("scrollContainer", &vars);
+    let inner = view! {
+        <div class=styles.classes("scrollContainerInner", css::SCROLL_CONTAINER_INNER)
+            style=styles.css("scrollContainerInner", "")>{children()}</div>
+    };
+    if overflow.is_empty() {
+        let offset = if max_height.is_empty() { "x" } else { "xy" };
+        let styles = Styles::default().class("root", class).style("root", style);
+        view! { <ScrollArea offset_scrollbars=offset styles>{inner}</ScrollArea> }.into_any()
+    } else {
+        view! { <div class=class style=style>{inner}</div> }.into_any()
+    }
 }
 
 #[component]

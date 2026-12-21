@@ -13,9 +13,9 @@ pub struct ScrollPosition {
     pub x: i32,
     pub y: i32,
 }
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 struct Metrics {
-    pos: ScrollPosition,
+    pos: [f64; 2],
     client: [i32; 2],
     scroll: [i32; 2],
     rtl: bool,
@@ -23,10 +23,13 @@ struct Metrics {
 impl Metrics {
     fn read(el: &Element) -> Self {
         Self {
-            pos: ScrollPosition {
-                x: el.scroll_left(),
-                y: el.scroll_top(),
-            },
+            // The stable web-sys scroll getters truncate fractional CSS pixels at non-default zoom.
+            pos: ["scrollLeft", "scrollTop"].map(|key| {
+                js_sys::Reflect::get(el, &key.into())
+                    .ok()
+                    .and_then(|value| value.as_f64())
+                    .unwrap_or_default()
+            }),
             client: [el.client_width(), el.client_height()],
             scroll: [el.scroll_width(), el.scroll_height()],
             rtl: dom::rtl(el),
@@ -35,26 +38,80 @@ impl Metrics {
     fn max(self, i: usize) -> i32 {
         (self.scroll[i] - self.client[i]).max(0)
     }
-    fn current(self, i: usize) -> i32 {
-        if i == 1 { self.pos.y } else { self.pos.x.abs() }
+    fn position(self) -> ScrollPosition {
+        ScrollPosition {
+            x: self.pos[0].round() as i32,
+            y: self.pos[1].round() as i32,
+        }
     }
-    fn edges(self) -> [bool; 4] {
-        let start = self.current(0) == 0;
-        let end = self.current(0) >= self.max(0);
+    fn reached(self) -> [bool; 4] {
+        let [x, y] = self.pos;
         [
-            self.pos.y <= 0,
-            self.pos.y >= self.max(1),
+            y == 0.,
+            y >= f64::from(self.max(1)) - 1.,
+            x == 0.,
+            x >= f64::from(self.max(0)) - 1.,
+        ]
+    }
+    fn at_end(self, i: usize) -> bool {
+        f64::from(self.max(i)) - self.pos[i].abs() <= 0.8
+    }
+    fn fade_edges(self) -> [bool; 4] {
+        let start = self.pos[0] == 0.;
+        let end = self.at_end(0);
+        [
+            self.pos[1] <= 0.,
+            self.at_end(1),
             if self.rtl { end } else { start },
             if self.rtl { start } else { end },
         ]
     }
-    fn thumb(self, i: usize) -> (f64, f64) {
-        let len = f64::from(self.client[i]);
-        let thumb = (len * len / f64::from(self.scroll[i].max(1)))
-            .max(18.)
-            .min(len);
-        let offset = f64::from(self.current(i)) * (len - thumb) / f64::from(self.max(i).max(1));
-        (thumb, if i == 0 && self.rtl { -offset } else { offset })
+}
+
+#[derive(Clone, Copy, Default, PartialEq)]
+struct Track {
+    thickness: i32,
+    size: f64,
+    start: f64,
+    inner: f64,
+}
+
+impl Track {
+    fn read(el: &Element, vertical: bool) -> Self {
+        let style = window().get_computed_style(el).unwrap().unwrap();
+        // Mantine measures scrollbar paddings in whole CSS pixels.
+        let padding = |name| dom::css_px(&style, name).trunc();
+        let (size, start, end) = if vertical {
+            (
+                el.client_height(),
+                padding("padding-top"),
+                padding("padding-bottom"),
+            )
+        } else {
+            (
+                el.client_width(),
+                padding("padding-inline-start"),
+                padding("padding-inline-end"),
+            )
+        };
+        let size = f64::from(size);
+        Self {
+            thickness: if vertical {
+                el.client_width()
+            } else {
+                el.client_height()
+            },
+            size,
+            start,
+            inner: (size - start - end).max(0.),
+        }
+    }
+
+    fn thumb(self, m: Metrics, i: usize) -> (f64, f64) {
+        let ratio = f64::from(m.client[i]) / f64::from(m.scroll[i].max(1));
+        let length = (self.inner * ratio).max(18.);
+        let progress = (m.pos[i].abs() / f64::from(m.max(i).max(1))).min(1.);
+        (length, progress * (self.inner - length))
     }
 }
 
@@ -91,22 +148,37 @@ fn measurements(
 struct ScrollState {
     viewport: DivRef,
     metrics: RwSignal<Metrics>,
-    hovered: RwSignal<bool>,
-    scrolling: RwSignal<bool>,
     kind: &'static str,
     position: &'static str,
     enabled: [bool; 2],
+    present_only: bool,
+    hovered: RwSignal<bool>,
+    active: [RwSignal<bool>; 2],
+    timer: [StoredValue<Option<TimeoutHandle>>; 2],
+    delay: u64,
+    tracks: [RwSignal<Track>; 2],
 }
 impl ScrollState {
-    fn visible(self, i: usize) -> bool {
-        self.enabled[i]
-            && match self.kind {
-                "never" => false,
-                "always" => true,
-                "auto" => self.metrics.get().max(i) > 0,
-                "scroll" => self.scrolling.get() && self.metrics.get().max(i) > 0,
-                _ => (self.hovered.get() || self.scrolling.get()) && self.metrics.get().max(i) > 0,
-            }
+    fn show(self, i: usize, hide_after: Option<u64>) {
+        if let Some(timer) = self.timer[i].get_value() {
+            timer.clear();
+        }
+        let active = self.active[i];
+        active.set(true);
+        self.timer[i].set_value(hide_after.and_then(|delay| {
+            set_timeout_with_handle(
+                move || {
+                    active.try_set(false);
+                },
+                Duration::from_millis(delay),
+            )
+            .ok()
+        }));
+    }
+    fn hover(self, enter: bool) {
+        if self.kind == "hover" {
+            self.show(0, (!enter).then_some(self.delay));
+        }
     }
     fn bar(self, i: usize, styles: &Styles) -> AnyView {
         let vertical = i == 1;
@@ -115,62 +187,111 @@ impl ScrollState {
         let thumb = styles.classes("thumb", area::THUMB);
         let css = styles.css("scrollbar", "position:absolute");
         let base = styles.css("thumb", "");
+        if !self.enabled[i] {
+            return ().into_any();
+        }
+        let track = self.tracks[i];
+        let grab = StoredValue::new(0.);
         let drag = Drag::new(
             Signal::default(),
             move |p| {
                 if let Some(v) = self.viewport.get_untracked() {
                     let m = self.metrics.get_untracked();
-                    let (thumb, _) = m.thumb(i);
-                    let len = f64::from(m.client[i]);
-                    let ratio = if vertical { p.y } else { p.ratio(false) };
-                    let pos = ((len * ratio - thumb / 2.) / (len - thumb).max(1.)).clamp(0., 1.)
+                    let rail = track.get_untracked();
+                    let (length, offset) = rail.thumb(m, i);
+                    let pointer =
+                        rail.size * if vertical { p.y } else { p.ratio(false) } - rail.start;
+                    if p.start {
+                        let at = pointer - offset;
+                        grab.set_value(if (0.0..=length).contains(&at) {
+                            at
+                        } else {
+                            length / 2.
+                        });
+                    }
+                    let pos = ((pointer - grab.get_value()) / (rail.inner - length).max(1.))
+                        .clamp(0., 1.)
                         * f64::from(m.max(i));
-                    let pos = pos.round() as i32;
                     if vertical {
-                        v.set_scroll_top(pos);
+                        v.scroll_to_with_x_and_y(m.pos[0], pos);
                     } else {
-                        v.set_scroll_left(if m.rtl { -pos } else { pos });
+                        v.scroll_to_with_x_and_y(if m.rtl { -pos } else { pos }, m.pos[1]);
                     }
                 }
             },
             None,
         );
+        Effect::new(move |_| {
+            if let Some(el) = drag.node.get() {
+                let node = el.clone();
+                let measure = move || {
+                    let next = Track::read(&node, vertical);
+                    if track.get_untracked() != next {
+                        track.set(next);
+                    }
+                };
+                measure();
+                dom::observe(&[&el], measure);
+            }
+        });
         let style = move || {
             let m = self.metrics.get();
-            let (length, offset) = m.thumb(i);
+            let rail = track.get();
+            let (length, offset) = rail.thumb(m, i);
+            let offset = if !vertical && m.rtl { -offset } else { offset };
             let (axis, dimension) = if vertical {
                 ("Y", "height")
             } else {
                 ("X", "width")
             };
-            let opacity = if m.max(i) > 0 && self.visible(i) {
-                1
-            } else {
-                0
-            };
+            let opacity = u8::from(!vertical || rail.size > 0.);
             format!(
                 "{base};--thumb-opacity:{opacity};{dimension}:{length}px;transform:translate{axis}({offset}px)"
             )
         };
-        let mounted = Memo::new(move |_| {
-            self.enabled[i]
-                && (matches!(self.kind, "always" | "never") || self.metrics.get().max(i) > 0)
+        let has_thumb = Memo::new(move |_| {
+            let m = self.metrics.get();
+            m.client[i] > 0 && m.max(i) > 0
         });
+        let mounted = Memo::new(move |_| self.kind != "hover" || has_thumb.get());
+        let state = move || {
+            let visible = match self.kind {
+                "hover" => self.active[0].get(),
+                "scroll" => self.active[i].get(),
+                "auto" => has_thumb.get(),
+                _ => return None,
+            };
+            Some(if visible || drag.active.get().is_some() {
+                "visible"
+            } else {
+                "hidden"
+            })
+        };
+        let hover = move |enter| {
+            self.hovered.set(enter);
+            if self.kind == "scroll" {
+                self.show(i, (!enter).then_some(self.delay));
+            }
+        };
         (move||mounted.get().then(||view!{
             <div node_ref=drag.node class=bar.clone() style=css.clone() data-orientation=orient data-mantine-scrollbar="true"
-                data-state=move||(self.kind!="never").then_some(if self.visible(i)||drag.active.get().is_some(){"visible"}else{"hidden"})
-                data-hidden=flag(self.kind=="never")
+                data-state=state data-hidden=move||flag(self.kind=="never" || self.present_only && !has_thumb.get())
                 data-vertical-scrollbar-position=(!self.position.is_empty()).then_some(self.position)
+                on:pointerenter=move|_|hover(true) on:pointerleave=move|_|hover(false)
                 on:pointerdown=move|e|drag.down(e) on:pointermove=move|e|drag.moved(e,false)
                 on:pointerup=move|e|drag.end(e) on:lostpointercapture=move|e|drag.end(e)
                 on:wheel=move|e|{
                     if let Some(v)=self.viewport.get_untracked(){
-                        e.prevent_default();
-                        if vertical{v.set_scroll_top(v.scroll_top()+e.delta_y().round() as i32);}
-                        else{v.set_scroll_left(v.scroll_left()+(e.delta_x()+e.delta_y()).round() as i32);}
+                        let m=Metrics::read(&v);
+                        let delta=if vertical{e.delta_y()}else{e.delta_x()};
+                        let next=m.pos[i]+delta;
+                        if next>0. && next<f64::from(m.max(i)){e.prevent_default();}
+                        if vertical{v.scroll_by_with_x_and_y(0.,delta);}
+                        else{v.scroll_by_with_x_and_y(delta,0.);}
                     }
                 }>
-                {(self.kind!="never").then(||view!{<div class=thumb.clone() style=style.clone() data-state="visible"></div>})}
+                {let thumb=thumb.clone();let style=style.clone();
+                    move||has_thumb.get().then(||view!{<div class=thumb.clone() style=style.clone() data-state="visible"></div>})}
             </div>
         })).into_any()
     }
@@ -207,12 +328,16 @@ macro_rules! scroll_area {
             let viewport=viewport_ref.unwrap_or_default();
             let content=NodeRef::new();
             let metrics=measurements(viewport,content,start_scroll_position);
-            let hovered=RwSignal::new(false);
-            let scrolling=RwSignal::new(false);
-            let timeout=StoredValue::new(None::<TimeoutHandle>);
-            on_cleanup(move||if let Some(t)=timeout.try_get_value().flatten(){t.clear();});
             let enabled=[scrollbars.contains('x'),scrollbars.contains('y')];
-            let state=ScrollState{viewport,metrics,hovered,scrolling,kind,enabled,position:vertical_scrollbar_position};
+            let state=ScrollState{
+                viewport,metrics,kind,enabled,position:vertical_scrollbar_position,
+                present_only:offset_scrollbars=="present",delay:scroll_hide_delay,
+                hovered:RwSignal::new(false),active:Default::default(),tracks:Default::default(),
+                timer:std::array::from_fn(|_|StoredValue::new(None)),
+            };
+            on_cleanup(move||for timer in state.timer {
+                if let Some(t)=timer.try_get_value().flatten(){t.clear();}
+            });
             if let Some(cb)=on_overflow_change{
                 Effect::new(move|prev:Option<bool>|{
                     let m=metrics.get();
@@ -221,17 +346,23 @@ macro_rules! scroll_area {
                     overflow
                 });
             }
+            let reached=StoredValue::new([true,false,true,false]);
             let scroll=move|_|{
                 if let Some(el)=viewport.get_untracked(){
                     let old=metrics.get_untracked();
                     let next=Metrics::read(&el);
                     metrics.set(next);
-                    scrolling.set(true);
-                    if let Some(handle)=timeout.get_value(){handle.clear();}
-                    timeout.set_value(set_timeout_with_handle(move||{scrolling.try_set(false);},Duration::from_millis(scroll_hide_delay)).ok());
-                    if let Some(cb)=on_scroll_position_change{cb.run(next.pos);}
+                    if kind=="scroll"{
+                        for i in 0..2{
+                            if old.pos[i]!=next.pos[i]{state.show(i,Some(scroll_hide_delay+100));}
+                        }
+                    }
+                    if let Some(cb)=on_scroll_position_change{cb.run(next.position());}
+                    let previous=reached.get_value();
+                    let current=next.reached();
+                    reached.set_value(current);
                     for (i,cb) in [on_top_reached,on_bottom_reached,on_left_reached,on_right_reached].into_iter().enumerate(){
-                        if let Some(cb)=cb&&next.edges()[i]&&!old.edges()[i]{cb.run(());}
+                        if let Some(cb)=cb&&current[i]&&!previous[i]{cb.run(());}
                     }
                 }
             };
@@ -247,13 +378,17 @@ macro_rules! scroll_area {
             let styles=styles.resolve("ScrollArea");
             let overflow=enabled.map(|on|if on{"scroll"}else{"hidden"});
             let viewport_css=format!("overflow-x:{};overflow-y:{}",overflow[0],overflow[1]);
-            let fade=move|axis:char,edge:usize|flag(scroll_fade.contains(axis)&&!metrics.get().edges()[edge]);
-            let corner=move||state.visible(0)&&state.visible(1);
-            let offset=move||if corner(){"var(--scrollarea-scrollbar-size)"}else{"0px"};
+            let fade=move|axis:char,edge:usize|flag(scroll_fade.contains(axis)&&!metrics.get().fade_edges()[edge]);
+            let corner=move|i:usize|{
+                if kind=="scroll" || !enabled.iter().all(|&v|v)
+                    || kind=="hover" && (metrics.get().max(0)==0 || metrics.get().max(1)==0){
+                    0
+                }else{state.tracks[i].get().thickness}
+            };
             let corner_class=styles.classes("corner",area::CORNER);
             let root=view!{<div class=styles.classes("root",area::ROOT) style=styles.css("root",&vars)
-                data-autosize=flag($autosize) style:--sa-corner-width=offset style:--sa-corner-height=offset
-                on:pointerenter=move|_|hovered.set(true) on:pointerleave=move|_|hovered.set(false)>
+                data-autosize=flag($autosize) style:--sa-corner-width=move||format!("{}px",corner(1)) style:--sa-corner-height=move||format!("{}px",corner(0))
+                on:pointerenter=move|_|state.hover(true) on:pointerleave=move|_|state.hover(false)>
                 <div node_ref=viewport class=styles.classes("viewport",area::VIEWPORT) style=styles.css("viewport",&viewport_css)
                     data-scrollarea-viewport="true" data-scrollbars=scrollbars data-offset-scrollbars=(!offset_scrollbars.is_empty()).then_some(offset_scrollbars)
                     data-vertical-scrollbar-position=(!vertical_scrollbar_position.is_empty()).then_some(vertical_scrollbar_position)
@@ -265,7 +400,11 @@ macro_rules! scroll_area {
                     <div class=styles.classes("content",area::CONTENT) style=styles.css("content","") node_ref=content>{children()}</div>
                 </div>
                 {state.bar(0,&styles)}{state.bar(1,&styles)}
-                {move||corner().then(||view!{<div class=corner_class.clone() style="position:absolute;bottom:0;inset-inline-end:0;width:var(--sa-corner-width);height:var(--sa-corner-height)"></div>})}
+                {move||(corner(0)>0 && corner(1)>0).then(||view!{
+                    <div class=corner_class.clone() data-hovered=move||flag(state.hovered.get())
+                        data-vertical-scrollbar-position=(!vertical_scrollbar_position.is_empty()).then_some(vertical_scrollbar_position)
+                        style="width:var(--sa-corner-width);height:var(--sa-corner-height)"></div>
+                })}
             </div>};
             if $autosize{
                 view!{<div style=format!("display:flex;overflow:hidden;{size}")><div style="display:flex;flex-direction:column;flex:1;overflow:hidden;min-width:0;min-height:0">{root}</div></div>}.into_any()
@@ -322,9 +461,9 @@ pub fn Scroller(
         let hidden = move || {
             let m = metrics.get();
             if end {
-                !show_end_control && m.current(0) >= m.max(0)
+                !show_end_control && m.at_end(0)
             } else {
-                !show_start_control && m.current(0) == 0
+                !show_start_control && m.pos[0] == 0.
             }
         };
         let step = move |_| {
@@ -374,7 +513,7 @@ pub fn Scroller(
             on:pointerup=move|_|drag.set_value(None) on:pointercancel=move|_|drag.set_value(None)
             on:scroll=move|_|if let Some(el)=viewport.get_untracked(){
                 let m=Metrics::read(&el);
-                metrics.set(m);if let Some(f)=on_scroll_position_change{f.run(m.pos.x);}
+                metrics.set(m);if let Some(f)=on_scroll_position_change{f.run(m.position().x);}
             }>
             <div node_ref=content class=styles.classes("content",sc::CONTENT) style=styles.css("content","")>{children()}</div>
         </div>

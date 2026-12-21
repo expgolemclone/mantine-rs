@@ -279,7 +279,7 @@ fn choice_vars(
         add("size", size_var(&format!("{kind}-size"), size));
         add(
             "color",
-            if variant == "outline" {
+            if matches!(variant, "outline" | "light") {
                 palette.color.clone()
             } else {
                 theme.resolve_color(token)
@@ -290,8 +290,10 @@ fn choice_vars(
         }
         if !icon_color.is_empty() {
             add("icon-color", theme.resolve_color(icon_color));
-        } else if variant == "light" || theme.auto_contrast {
+        } else if variant == "light" {
             add("icon-color", palette.color);
+        } else if theme.auto_contrast {
+            add("icon-color", theme.contrast(token));
         }
         if kind == "radio" {
             add("icon-size", size_var("radio-icon-size", size));
@@ -691,6 +693,8 @@ pub fn FloatingIndicator(
         let _ = node.remove_attribute("data-hidden");
         let style = web_sys::HtmlElement::style(&node);
         let (a, b) = (parent.clone(), target.clone());
+        let parent_style = window().get_computed_style(&parent).unwrap().unwrap();
+        let target_style = window().get_computed_style(&target).unwrap().unwrap();
         let measure = move || {
             let rect = b.get_bounding_client_rect();
             let bounds = a.get_bounding_client_rect();
@@ -705,10 +709,13 @@ pub fn FloatingIndicator(
             };
             let sx = scale(bounds.width(), parent.offset_width());
             let sy = scale(bounds.height(), parent.offset_height());
-            let x = (rect.x() - bounds.x()) / sx
-                + f64::from(a.scroll_left() - a.client_left() - b.client_left());
-            let y = (rect.y() - bounds.y()) / sy
-                + f64::from(a.scroll_top() - a.client_top() - b.client_top());
+            // Mantine truncates each computed border. clientLeft and clientTop round instead.
+            let border = |name| {
+                crate::dom::css_px(&parent_style, name).trunc()
+                    + crate::dom::css_px(&target_style, name).trunc()
+            };
+            let x = (rect.x() - bounds.x()) / sx - border("border-left-width");
+            let y = (rect.y() - bounds.y()) / sy - border("border-top-width");
             let _ =
                 style.set_property("transform", &format!("translateY({y}px) translateX({x}px)"));
             let _ = style.set_property("width", &format!("{}px", rect.width() / sx));
@@ -746,6 +753,7 @@ pub fn SegmentedControl(
     #[prop(optional)] styles: Styles,
 ) -> impl IntoView {
     use c::segmented_control as css;
+    let styles = styles.resolve("SegmentedControl");
     let name = name.unwrap_or_else(|| id("segmented"));
     let prefix = id("option");
     let value = value.unwrap_or_else(|| {
@@ -777,7 +785,7 @@ pub fn SegmentedControl(
         let disabled=move||option.disabled||disabled.get();
         let id=format!("{prefix}-{}",key.get_value());
         let control_id=format!("{id}-control");
-        view!{<div id=control_id class=styles.classes("control",css::CONTROL) data-active=active data-orientation=orientation>
+        view!{<div id=control_id class=styles.classes("control",css::CONTROL) style=styles.css("control","") data-active=active data-orientation=orientation>
             <input id=id.clone() type="radio" class=styles.classes("input",css::INPUT) name=name.clone()
                 disabled=disabled prop:checked=selected value=key.get_value() data-focus-ring="auto"
                 on:click=move|ev|if readonly.get_untracked(){ev.prevent_default();}
@@ -786,9 +794,9 @@ pub fn SegmentedControl(
                     value.set(key.get_value());
                     if let Some(f)=on_change{f.run(key.get_value());}
                 }/>
-            <label class=styles.classes("label",css::LABEL) for=id data-read-only=move||flag(readonly.get())
+            <label class=styles.classes("label",css::LABEL) style=styles.css("label","") for=id data-read-only=move||flag(readonly.get())
                 data-disabled=move||flag(disabled()) data-active=active>
-                <span class=styles.classes("innerLabel",css::INNER_LABEL)>{option.label}</span>
+                <span class=styles.classes("innerLabel",css::INNER_LABEL) style=styles.css("innerLabel","")>{option.label}</span>
             </label>
         </div>}
     }).collect_view();
@@ -796,7 +804,7 @@ pub fn SegmentedControl(
     view! {<div role="radiogroup" class=styles.classes("root",css::ROOT) style=styles.css("root",&vars)
         data-size=opt(size) data-orientation=orientation data-with-items-borders=flag(with_items_borders)
         data-full-width=flag(full_width) data-initialized="true" data-disabled=move||flag(disabled.get())>
-        <FloatingIndicator target duration=transition_duration styles=Styles::default().class("root",styles.classes("indicator",css::INDICATOR))/>
+        <FloatingIndicator target duration=transition_duration styles=Styles::default().class("root",styles.classes("indicator",css::INDICATOR)).style("root",styles.css("indicator",""))/>
         {controls}
     </div>}
 }
