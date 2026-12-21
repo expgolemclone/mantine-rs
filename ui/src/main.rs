@@ -12,7 +12,7 @@ const REPO: &str = "https://github.com/expgolemclone/mantine-rs";
 const DOCS: &str = "https://docs.rs/mantine/latest/mantine/";
 const UPSTREAM: &str = "https://ui.mantine.dev";
 const SITE: &str = "target/site";
-const PUBLIC_URL: &str = "https://mantine-rs.pages.dev/";
+const PUBLIC_URL: &str = "https://expgolemclone.github.io/mantine-rs/";
 
 #[derive(Deserialize)]
 struct Group {
