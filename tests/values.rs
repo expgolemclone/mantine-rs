@@ -86,6 +86,25 @@ fn color_conversions_keep_alpha_and_normalize_hue() {
 }
 
 #[test]
+fn contrast_uses_the_resolved_shade_and_explicit_preference() {
+    use mantine::Theme;
+
+    let mut theme = Theme {
+        auto_contrast: true,
+        primary_color: "brand".into(),
+        ..Default::default()
+    };
+    let mut scale = std::array::from_fn(|_| "rgb(32 32 32)".to_owned());
+    scale[6] = "oklch(90% 0.1 50)".into();
+    theme.colors.insert("brand".into(), scale);
+    let foreground = |value, enabled| theme.variant(value, "filled", enabled).color;
+    assert_eq!(foreground("", None), foreground("white", None));
+    assert_eq!(foreground("brand.9", None), foreground("black", None));
+    assert_ne!(foreground("brand", None), foreground("brand.9", None));
+    assert_eq!(foreground("brand", Some(false)), foreground("black", None));
+}
+
+#[test]
 fn masked_optional_digits_and_shared_dial_codes() {
     use mantine::{COUNTRIES, InputMask, guess_country};
     let zip = InputMask::new("99999?-9999");
@@ -433,6 +452,14 @@ fn schedule_slot_geometry_and_collision_rules() {
     let shifted = calculate_drop_time(&b, at("11:00"), 0.6, axis, Some(15));
     assert_eq!(shifted.start, at("11:15"));
     assert_eq!(shifted.duration(), b.duration());
+    let last = calculate_drop_time(&b, at("12:00"), 0.95, axis, Some(15));
+    assert_eq!(last.start, at("12:00"));
+    assert_eq!(last.duration(), b.duration());
+    let resize = |edge, fraction| calculate_resize_time(&b, edge, fraction, axis, Some(15));
+    assert_eq!(resize(ResizeEdge::End, 1.).end, at("12:15"));
+    assert_eq!(resize(ResizeEdge::Start, -0.3).start, at("08:30"));
+    assert_eq!(resize(ResizeEdge::Start, 0.9).start, at("09:15"));
+    assert_eq!(resize(ResizeEdge::End, 0.).end, at("09:15"));
     let candidates = [
         a.clone(),
         a.clone().resource("X"),
@@ -457,6 +484,12 @@ fn schedule_segments_clip_and_pack_across_hidden_columns() {
         "red",
     );
     let other = ScheduleEventData::all_day("2", "Open", friday, "green");
+    let extended = calculate_month_resize_dates(&other, ResizeEdge::End, monday);
+    assert_eq!(extended.end, event.end);
+    assert_eq!(
+        calculate_month_resize_dates(&extended, ResizeEdge::Start, monday).duration(),
+        other.duration()
+    );
     let segments = position_month_events([&event, &other], &[friday, monday], 2);
     assert_eq!(segments.len(), 3);
     assert!(segments[0].clip_end && segments[1].clip_start);

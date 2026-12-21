@@ -3,8 +3,9 @@ import { reference } from './reference.jsx';
 const scheme = new URL(location.href).searchParams.get('scheme') === 'light' ? 'light' : 'dark';
 document.documentElement.dataset.mantineColorScheme = scheme;
 const tick = () => new Promise(resolve => setTimeout(resolve, 30));
-const fields = ['color', 'backgroundColor', 'borderTopColor', 'borderTopStyle', 'borderTopWidth',
-  'borderRadius', 'fontSize', 'fontWeight', 'lineHeight', 'padding', 'display', 'opacity', 'textAlign', 'gap'];
+const frames = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+const fields = ['color', 'backgroundColor', 'backgroundImage', 'borderTopColor', 'borderTopStyle', 'borderTopWidth',
+  'borderRadius', 'boxShadow', 'fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'padding', 'display', 'opacity', 'textAlign', 'gap'];
 function measure(elem) {
   const box = elem.getBoundingClientRect();
   const css = getComputedStyle(elem);
@@ -19,11 +20,25 @@ async function compare() {
   const react = document.getElementById('react');
   reference(react, scheme);
   await document.fonts.ready;
-  // Mantine debounces the initial scrollbar measurements from ResizeObserver.
-  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-  for (let attempt = 0; attempt < 20 && !react.querySelector('.mantine-ScrollArea-thumb'); attempt++) await tick();
-  await tick();
+  const viewport = root => root.querySelector('[data-scroll-test] .mantine-ScrollArea-viewport');
+  const thumb = (area, axis = 'vertical') =>
+    area.parentElement.querySelector(`[data-orientation=${axis}] .mantine-ScrollArea-thumb`);
+  // A thumb mounts before Mantine's debounced measurements set its size and opacity.
+  const measured = () => {
+    const vertical = thumb(viewport(react));
+    if (!vertical || getComputedStyle(vertical).opacity !== '1') return false;
+    const wide = react.querySelectorAll(
+      '.mantine-TableScrollContainer-scrollContainer .mantine-ScrollArea-viewport, ' +
+      '.mantine-ResourcesWeekView-resourcesWeekView .mantine-ScrollArea-viewport, ' +
+      '[data-resize-month] .mantine-ScrollArea-viewport'
+    );
+    return Array.from(wide).every(area => area.scrollWidth <= area.clientWidth || thumb(area, 'horizontal'));
+  };
+  await frames();
+  for (let attempt = 0; attempt < 30 && !measured(); attempt++) await tick();
+  await frames();
   const errors = [];
+  if (!measured()) errors.push('Reference scrollbars did not finish measuring');
   let compared = 0;
   function measureBoth() {
     const expected = react.querySelectorAll('*:not(style)');
@@ -48,6 +63,19 @@ async function compare() {
         if (!counterparts[j]) { errors.push(`Case ${i + 1}: missing ${elem.tagName}`); continue; }
         const a = measure(elem);
         const b = measure(counterparts[j]);
+        if (elem.matches('.mantine-SegmentedControl-indicator')) {
+          for (const axis of ['top', 'left']) {
+            const offset = el => el.getBoundingClientRect()[axis] - el.parentElement.getBoundingClientRect()[axis];
+            a[axis] = offset(elem);
+            b[axis] = offset(counterparts[j]);
+          }
+        }
+        if (elem.matches('.mantine-MobileMonthView-mobileMonthViewWeekday, .mantine-MobileMonthView-mobileMonthViewDay, .mantine-DayView-currentTimeIndicator')) {
+          a.left = elem.getBoundingClientRect().left - example.getBoundingClientRect().left;
+          b.left = counterparts[j].getBoundingClientRect().left - rust.children[i].getBoundingClientRect().left;
+          a.text = elem.textContent;
+          b.text = counterparts[j].textContent;
+        }
         for (const field in a) {
           if (a[field] !== b[field] && !(typeof a[field] === 'number' && Math.abs(a[field] - b[field]) <= 0.1))
             errors.push(`Case ${i + 1}, ${elem.tagName}#${j} ${field}: ${a[field]} vs ${b[field]}`);
@@ -128,6 +156,20 @@ async function compare() {
     input.value = value;
     input.dispatchEvent(new Event('input', { bubbles: true }));
   };
+  const write = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
+  for (const selector of ['[data-autosize-test] textarea', 'textarea[data-no-overflow]']) {
+    const messages = [react, rust].map(root => root.querySelector(selector));
+    for (const lines of [5, 6, 20, 1]) {
+      for (const input of messages) {
+        write.call(input, Array(lines).fill('hello').join('\n'));
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      await tick();
+      const [referenceHeight, height] = messages.map(input => input.getBoundingClientRect().height);
+      expect(Math.abs(height - referenceHeight) <= 0.1,
+        `${selector} ${lines} lines: ${referenceHeight} vs ${height}`);
+    }
+  }
   const files = find('.mantine-FileInput-root').previousElementSibling;
   const transfer = new DataTransfer();
   transfer.items.add(new File(['x'], 'sample.txt'));
@@ -187,12 +229,103 @@ async function compare() {
   key(carousel, 'End');
   await tick();
   expect(carousel.querySelector('[aria-label="Next slide"]').ariaDisabled === 'true', 'carousel last slide');
-  const area = find('.mantine-ScrollArea-viewport');
-  area.scrollTop = 160;
-  area.dispatchEvent(new Event('scroll'));
-  await tick();
-  const thumb = area.parentElement.querySelector('[data-orientation=vertical] .mantine-ScrollArea-thumb');
-  expect(Math.abs(area.scrollTop - 160) <= 0.1 && thumb && thumb.style.transform.includes('translateY'), `vertical overflow and scroll thumb: top=${area.scrollTop}, height=${area.clientHeight}, total=${area.scrollHeight}, transform=${thumb?.style.transform}`);
+  const viewports = [viewport(react), viewport(rust)];
+  for (const area of viewports) area.scrollTop = area.scrollHeight;
+  await frames();
+  const thumbEnd = area => area.getBoundingClientRect().bottom - thumb(area).getBoundingClientRect().bottom;
+  const [referenceEnd, rustEnd] = viewports.map(thumbEnd);
+  expect(viewports[1].scrollTop > 0 && Math.abs(referenceEnd - rustEnd) <= 0.1,
+    `scroll thumb at bottom: ${referenceEnd} vs ${rustEnd}`);
+  function scrollToWorkshop(root) {
+    const week = root.querySelector('.mantine-ResourcesWeekView-resourcesWeekView');
+    const area = week.querySelector('.mantine-ScrollArea-viewport');
+    const bar = week.querySelector('.mantine-ResourcesWeekView-resourcesWeekViewAllDayEvent');
+    area.scrollLeft = bar.getBoundingClientRect().left - area.getBoundingClientRect().left;
+    return () => {
+      const range = document.createRange();
+      range.selectNodeContents(bar.querySelector('.mantine-ScheduleEvent-eventInner'));
+      return range.getBoundingClientRect().left - area.getBoundingClientRect().left;
+    };
+  }
+  const positions = [react, rust].map(scrollToWorkshop);
+  await frames();
+  expect(positions[0]() > 0 && Math.abs(positions[0]() - positions[1]()) <= 0.1, 'all-day label stays beside the group and resource labels');
+  async function dragAppointment(root) {
+    const grid = root.querySelector('.mantine-DayView-dayViewTimeSlots');
+    const slots = grid.querySelectorAll('button.mantine-DayView-dayViewSlot');
+    const event = Array.from(grid.querySelectorAll('button')).find(el => el.textContent === 'Review');
+    const dataTransfer = new DataTransfer();
+    const fire = (node, type) => {
+      const { left, top } = node.getBoundingClientRect();
+      node.dispatchEvent(new DragEvent(type, { dataTransfer, clientX: left + 20, clientY: top + 6, bubbles: true, cancelable: true }));
+    };
+    const preview = () => grid.querySelector('.mantine-DayView-dayViewDragPreview');
+    const samples = [];
+    fire(event, 'dragstart');
+    await tick();
+    for (const i of [6, 14]) {
+      fire(slots[i], 'dragover');
+      await tick();
+      const el = preview();
+      const box = el.getBoundingClientRect();
+      samples.push([el.hasAttribute('data-invalid'), Math.round(box.top - grid.getBoundingClientRect().top),
+        Math.round(box.height), getComputedStyle(el).backgroundColor, !!grid.querySelector('[data-drop-target]')]);
+    }
+    fire(event, 'dragend');
+    await tick();
+    if (preview()) errors.push(root.id + ': drag preview persisted after dragend');
+    return samples;
+  }
+  const [blocked, allowed] = await dragAppointment(react);
+  const previews = await dragAppointment(rust);
+  expect(blocked[0] && !allowed[0] && JSON.stringify(previews) === JSON.stringify([blocked, allowed]),
+    'schedule preview placement, duration and overlap: ' + JSON.stringify(previews));
+  const pointer = (node, type, clientY, clientX = 0) => node.dispatchEvent(new PointerEvent(type, {
+    pointerId: 41, button: 0, clientX, clientY, bubbles: true, cancelable: true,
+  }));
+  async function resizeAppointment(root) {
+    const grid = root.querySelector('.mantine-DayView-dayViewTimeSlots');
+    const event = grid.querySelector('[data-event-id="a"]');
+    const handle = event.querySelector('[data-edge="bottom"]');
+    const initial = event.getBoundingClientRect();
+    const samples = [];
+    pointer(handle, 'pointerdown', initial.bottom);
+    await tick();
+    for (const y of [initial.top, grid.getBoundingClientRect().bottom + 100]) {
+      pointer(document, 'pointermove', y);
+      await tick();
+      samples.push([event.hasAttribute('data-invalid'), Math.round(event.getBoundingClientRect().height)]);
+    }
+    pointer(document, 'pointerup', initial.bottom);
+    await tick();
+    expect(!event.hasAttribute('data-resizing') && !event.hasAttribute('data-invalid') &&
+      event.getBoundingClientRect().height === initial.height, root.id + ': rejected resize must restore the event');
+    return samples;
+  }
+  const expectedResize = await resizeAppointment(react);
+  const actualResize = await resizeAppointment(rust);
+  expect(!actualResize[0][0] && actualResize[1][0] && JSON.stringify(actualResize) === JSON.stringify(expectedResize),
+    'schedule resize limits and overlap: ' + JSON.stringify({ expectedResize, actualResize }));
+  async function resizeByDay(root) {
+    const bar = () => root.querySelector('[data-resize-month] [data-event-id="a"]').parentElement;
+    const handle = () => bar().querySelector('[data-edge="end"]');
+    const initial = bar().getBoundingClientRect();
+    const end = initial.right + initial.width / 2;
+    pointer(handle(), 'pointerdown', initial.top + 10, initial.right);
+    await tick();
+    pointer(document, 'pointermove', initial.top + 10, end);
+    await tick();
+    const preview = bar().getBoundingClientRect().width;
+    const active = handle().hasAttribute('data-active');
+    pointer(document, 'pointerup', initial.top + 10, end);
+    await tick();
+    const final = bar().getBoundingClientRect().width;
+    expect(active && !handle().hasAttribute('data-active') && preview > initial.width && Math.abs(preview - final) <= 0.1,
+      root.id + ': commit the resized month event and clear its active handle');
+    return final;
+  }
+  const days = await resizeByDay(react);
+  expect(Math.abs(days - await resizeByDay(rust)) <= 0.1, 'month view resizes a timed event by whole days');
   const tilt = find('.mantine-Tilt-root');
   const tiltBox = tilt.getBoundingClientRect();
   tilt.dispatchEvent(new PointerEvent('pointermove', { clientX: tiltBox.right, clientY: tiltBox.top, bubbles: true }));
@@ -202,7 +335,7 @@ async function compare() {
   tilt.dispatchEvent(new PointerEvent('pointerleave'));
   const overflow = find('.mantine-OverflowList-root');
   overflow.style.width = '60px';
-  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  await frames();
   await tick();
   expect(overflow.querySelector('button')?.textContent !== '1', 'reduce visible items on resize');
   overflow.style.removeProperty('width');
@@ -247,7 +380,7 @@ async function compare() {
   await tick();
   expect(chat.value === 'Hello Ada Alice' && find('input[name=chat]').value === 'Hello @[Ada](1) @[Alice](2)', 'serialize inserted mention');
   chat.blur();
-  Array.from(rust.querySelectorAll('button')).find(el => el.textContent === 'Start').click();
+  find('#start-tour').click();
   await tick();
   const tip = () => find('.mantine-Tour-tooltip');
   expect(tip()?.textContent.includes('1 of 2') && tip().hasAttribute('data-centered'), 'open centered tour step');
@@ -476,7 +609,7 @@ async function compare() {
   expect(codeTabs.querySelector('[data-active]').textContent==='test.rs'&&codeTabs.querySelector('code').textContent==='assert!(true);','choose file');
   const diffRoot=find('.mantine-Diff-root');
   expect(diffRoot.querySelector('mark').textContent==='1'&&diffRoot.querySelectorAll('mark')[1].textContent==='2','inline diff');
-  diffRoot.querySelector('button').click(); await tick(); await tick();
+  diffRoot.querySelector('button').click(); await frames();
   expect(document.activeElement===diffRoot.querySelector('[data-section]')&&document.activeElement.textContent.includes('a'),'diff expands and restores focus');
   const jsonRoot=find('[data-jv-root]');
   const entries=()=>jsonRoot.querySelectorAll('[data-jv-node]');
@@ -515,11 +648,11 @@ async function compare() {
   dateButton(datePanel,'2024-02-18').click(); await tick();
   expect(dateActive(datePanel).join()==='2024-02-18,2024-02-21' && dateButton(datePanel,'2024-02-18').hasAttribute('data-first-in-range'),'calendar sorts range');
   const leap=dateButton(datePanel,'2024-02-29');
-  leap.focus(); key(leap,'ArrowRight'); await tick(); await tick();
+  leap.focus(); key(leap,'ArrowRight'); await frames();
   expect(document.activeElement===dateButton(datePanel,'2024-03-01')&&datePanel.querySelector('[data-direction=next]').disabled,'date keyboard navigation across months');
-  key(document.activeElement,'y'); await tick(); await tick();
+  key(document.activeElement,'y'); await frames();
   expect(datePanel.querySelector('[data-year-level]')&&document.activeElement.textContent==='Mar','calendar year level focus');
-  datePanel.querySelector('[data-level-control]').click(); await tick(); await tick();
+  datePanel.querySelector('[data-level-control]').click(); await frames();
   expect(datePanel.querySelector('[data-decade-level]')&&document.activeElement.textContent==='2024','calendar decade level focus');
   datePanel.querySelector('[data-selected],button[data-date]:not(:disabled)').click(); await tick();
   dateButton(datePanel,'2024-02-01').click(); await tick(); await tick();
@@ -577,9 +710,9 @@ async function compare() {
   expect(spinValue(duration)==='126:30','duration exceeds 24 hours');
   const [maskedCalendar,ordered]=rust.querySelectorAll('.mantine-MaskedDateInput-input');
   const [mdDay,mdMonth,mdYear]=spinFields(maskedCalendar);
-  mdDay.focus(); await tick(); await tick();
+  mdDay.focus(); await frames();
   expect(mdDay.ariaValueMax==='29'&&spinValue(maskedCalendar)==='2024-02-29 07:32:10','leap day limit in date fields');
-  mdYear.focus(); typeText(mdYear,'2023'); await tick();
+  mdYear.focus(); typeText(mdYear,'2023'); await frames();
   expect(mdDay.value==='28'&&spinValue(maskedCalendar)==='2023-02-28 07:32:10','leap day follows changed year');
   mdDay.focus(); typeText(mdDay,'29'); await tick();
   expect(mdDay.ariaInvalid==='true'&&mdDay.ariaValueMax==='28'&&spinValue(maskedCalendar)==='','invalid date does not submit a rolled-over day');

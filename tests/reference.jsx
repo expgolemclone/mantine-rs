@@ -20,6 +20,12 @@ const appointments=[
   {id:'c',title:'Workshop',color:'red',start:'2024-02-14 00:00:00',end:'2024-02-15 00:00:00',resourceId:'2'},
   {id:'d',title:'Busy',color:'blue',start:'2024-02-14 10:00:00',end:'2024-02-14 11:30:00',display:'background',resourceId:'2'},
 ];
+function ResizableMonth() {
+  const [events, setEvents] = React.useState([appointments[0], appointments[3]]);
+  return <ResourcesMonthView date={scheduleDay} events={events}
+    resources={[{id:'1',label:'Room 1'},{id:'2',label:'Room 2'}]} withEventResize
+    onEventResize={({ newStart, newEnd }) => setEvents([{ ...events[0], start: newStart, end: newEnd }, events[1]])}/>;
+}
 const data = [
   { value: 'a', label: 'Folder', children: [{ value: 'b', label: 'First' }, { value: 'c', label: 'Second' }] },
   { value: 'd', label: 'Other' },
@@ -37,7 +43,7 @@ export function reference(element, scheme) {
       <div><M.TextInput size="md" type="search" leftSection="?" placeholder="Search" label="Query"/></div>
       <div><M.TextInput label="Field" required description="Help" error="Error"/></div>
       <div><M.Textarea rows={3} label="Bio"/></div>
-      <div><M.PasswordInput label="Secret"/></div>
+      <div><M.PasswordInput label="Secret" radius="xl"/></div>
       <div><M.NativeSelect label="Pick" data={['One','Two']}/></div>
       <div><M.Tree data={data} selectOnClick levelOffset="md" aria-label="Tree"/></div>
       <div><M.Progress value={42} size="sm"/></div>
@@ -71,7 +77,11 @@ export function reference(element, scheme) {
       <div><M.Stack gap="md"><div>a</div><div>b</div></M.Stack></div>
       <div><M.Flex gap="sm" align="center"><span>One</span><span>Two</span></M.Flex></div>
       <div><M.Space h="md"/></div>
-      <div><M.Divider label="Or"/></div>
+      <div><M.Divider label="Or" styles={{label:{opacity:0.85,color:'var(--mantine-color-bright)'}}}/></div>
+      <div data-autosize-test><M.Textarea label="Message" autosize minRows={5} maxRows={10}/></div>
+      <div><M.Textarea autosize placeholder="Short"/></div>
+      <div><div style={{height:80,position:"relative"}}><M.Overlay color="#123456" opacity={0.65} backgroundOpacity={0.4}/></div></div>
+      <div><M.Button variant="gradient">Start</M.Button></div>
       <div><M.Center>Middle</M.Center></div>
       <div><M.Container size="sm">Pane</M.Container></div>
       <div><M.SimpleGrid cols={2}><div>1</div><div>2</div></M.SimpleGrid></div>
@@ -81,7 +91,7 @@ export function reference(element, scheme) {
       <div><M.Switch label="Switch" onLabel="1" offLabel="0" size="md" defaultChecked/></div>
       <div><M.Chip defaultChecked>Chip</M.Chip></div>
       <div><M.Fieldset legend="Field">Body</M.Fieldset></div>
-      <div><M.SegmentedControl data={['A','B','C']}/></div>
+      <div><M.SegmentedControl data={['A','B','C']} styles={{root:{border:'1px solid transparent'}}}/></div>
       <div><M.CheckboxCard checked><M.CheckboxIndicator/></M.CheckboxCard></div>
       <div><M.Tabs defaultValue="a" keepMounted><M.TabsList><M.TabsTab value="a">One</M.TabsTab><M.TabsTab value="b">Two</M.TabsTab></M.TabsList><M.TabsPanel value="a">Panel A</M.TabsPanel><M.TabsPanel value="b">Panel B</M.TabsPanel></M.Tabs></div>
       <div><M.Accordion variant="separated" defaultValue="a"><M.AccordionItem value="a"><M.AccordionControl>One</M.AccordionControl><M.AccordionPanel>Text</M.AccordionPanel></M.AccordionItem></M.Accordion></div>
@@ -114,7 +124,7 @@ export function reference(element, scheme) {
       <div><M.ColorPicker format="hexa" defaultValue="#228be6" swatches={['#f00','#0f0']}/></div>
       <div><M.ColorInput label="Color" defaultValue="#228be6"/></div>
       <div><Carousel withIndicators><Carousel.Slide>One</Carousel.Slide><Carousel.Slide>Two</Carousel.Slide><Carousel.Slide>Three</Carousel.Slide></Carousel></div>
-      <div><M.ScrollArea h={80}><div style={{height:280}}>Test</div></M.ScrollArea></div>
+      <div data-scroll-test=""><M.ScrollArea h={80} type="auto"><div style={{height:280}}>Test</div></M.ScrollArea></div>
       <div><M.ScrollArea.Autosize mah={80}>Small</M.ScrollArea.Autosize></div>
       <div><M.Scroller>Content</M.Scroller></div>
       <div><M.Marquee repeat={2}>Sample</M.Marquee></div>
@@ -193,6 +203,26 @@ export function reference(element, scheme) {
       <div><ScheduleHeader.ViewSelect value="week"/></div>
       <div><ScheduleHeader.MonthYearSelect yearValue={2024} monthValue={1} startYear={2022} endYear={2026}/></div>
       <div><div style={{height:120,position:"relative"}}><CurrentTimeIndicator getCurrentTime={()=>"2024-02-14 11:30:00"}/></div></div>
+      <div><M.Table.ScrollContainer minWidth={700}><M.Table><M.Table.Tbody><M.Table.Tr><M.Table.Td>Wide</M.Table.Td></M.Table.Tr></M.Table.Tbody></M.Table></M.Table.ScrollContainer></div>
+      <div style={{width:390}}><ResourcesWeekView date={scheduleDay} events={[appointments[2]]}
+        resources={[{id:'2',label:'Room 2'}]} groups={[{label:'Team',resourceIds:['2']}]}
+        startTime="09:00:00" endTime="14:00:00" slotLabelFormat="hh:mm A"
+        getCurrentTime={() => '2024-02-14 10:20:00'}/></div>
+      <div data-resize-month="" style={{width:390}}><ResizableMonth/></div>
+      <div><DayView date={scheduleDay} events={appointments} startTime="09:00:00" endTime="14:00:00"
+        withCurrentTimeIndicator getCurrentTime={() => '2024-03-22 10:20:00'} highlightBusinessHours slotLabelInterval={30}
+        eventOverlapMode="cascade" withEventsDragAndDrop eventDragInterval={5} preventEventOverlap onEventDrop={() => {}}
+        withEventResize eventResizeInterval={15} onEventResize={() => {}}/></div>
+      <div style={{ width: 390 }}><MobileMonthView date={scheduleDay} withWeekNumbers withWeekendDays={false}/></div>
+      <div><M.Button.Group>
+        <M.Button color="white" autoContrast>Save</M.Button>
+        <M.Button.GroupSection size="lg" color="red" variant="light">or</M.Button.GroupSection>
+        <M.Button color="hsl(60, 100%, 80%)" autoContrast>Cancel</M.Button>
+      </M.Button.Group></div>
+      <div><M.List icon="+" withPadding><M.List.Item><M.Text c="blue" fz="sm">Details</M.Text></M.List.Item></M.List></div>
+      <div><M.MantineThemeProvider theme={{autoContrast:true, components:{Center:{styles:{root:{padding:7}}}}}}>
+        <M.MantineThemeProvider theme={{}}><M.Center><M.Button color="yellow">Yes</M.Button></M.Center></M.MantineThemeProvider>
+      </M.MantineThemeProvider></div>
     </M.MantineProvider>
   ));
 }

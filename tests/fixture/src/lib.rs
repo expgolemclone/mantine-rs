@@ -33,6 +33,15 @@ fn Examples() -> impl IntoView {
             .background()
             .resource("2"),
     ];
+    let month_events = RwSignal::new(vec![appointments[0].clone(), appointments[3].clone()]);
+    let mut theme = Theme {
+        auto_contrast: true,
+        ..Default::default()
+    };
+    theme.components.insert(
+        "Center".into(),
+        Styles::default().style("root", "padding:7px"),
+    );
     let gallery = create_lightbox();
     let picture = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==";
     let emojis = || {
@@ -80,7 +89,7 @@ fn Examples() -> impl IntoView {
                 <div><TextInput size="md" input_type="search" left_section=||"?" placeholder="Search" label="Query"/></div>
                 <div><TextInput label="Field" required=true description="Help" error="Error"/></div>
                 <div><Textarea rows=3 label="Bio"/></div>
-                <div><PasswordInput label="Secret"/></div>
+                <div><PasswordInput label="Secret" radius="xl"/></div>
                 <div><NativeSelect label="Pick" data=choices(["One","Two"])/></div>
                 <div><Tree data controller=TreeController::new() select_on_click=true level_offset="md" attr:aria-label="Tree"/></div>
                 <div><Progress value=42.0 size="sm"/></div>
@@ -114,7 +123,11 @@ fn Examples() -> impl IntoView {
                 <div><Stack gap="md"><div>"a"</div><div>"b"</div></Stack></div>
                 <div><Flex gap="sm" align="center"><span>"One"</span><span>"Two"</span></Flex></div>
                 <div><Space height="md"/></div>
-                <div><Divider label="Or"/></div>
+                <div><Divider label="Or" styles=Styles::default().style("label", "opacity:.85;color:var(--mantine-color-bright)")/></div>
+                <div data-autosize-test="true"><Textarea label="Message" autosize=true rows=5 max_rows=10/></div>
+                <div><Textarea autosize=true placeholder="Short"/></div>
+                <div><div style="height:80px;position:relative"><Overlay color="#123456" opacity=0.65 background_opacity=0.4/></div></div>
+                <div><Button variant="gradient">"Start"</Button></div>
                 <div><Center>"Middle"</Center></div>
                 <div><Container size="sm">"Pane"</Container></div>
                 <div><SimpleGrid cols=2><div>"1"</div><div>"2"</div></SimpleGrid></div>
@@ -124,7 +137,8 @@ fn Examples() -> impl IntoView {
                 <div><Switch label="Switch" on_label="1" off_label="0" size="md" default_checked=true/></div>
                 <div><Chip default_checked=true>"Chip"</Chip></div>
                 <div><Fieldset legend="Field">"Body"</Fieldset></div>
-                <div><SegmentedControl data=choices(["A","B","C"])/></div>
+                <div><SegmentedControl data=choices(["A","B","C"])
+                    styles=Styles::default().style("root","border:1px solid transparent")/></div>
                 <div><CheckboxCard default_checked=true><CheckboxIndicator/></CheckboxCard></div>
                 <div><Tabs default_value="a"><TabsList><TabsTab value="a">"One"</TabsTab><TabsTab value="b">"Two"</TabsTab></TabsList><TabsPanel value="a">"Panel A"</TabsPanel><TabsPanel value="b">"Panel B"</TabsPanel></Tabs></div>
                 <div><Accordion variant="separated" default_value=vec![String::from("a")]><AccordionItem value="a"><AccordionControl>"One"</AccordionControl><AccordionPanel>"Text"</AccordionPanel></AccordionItem></Accordion></div>
@@ -157,7 +171,7 @@ fn Examples() -> impl IntoView {
                 <div><ColorPicker format="hexa" default_value="#228be6" swatches=vec!["#f00".into(),"#0f0".into()]/></div>
                 <div><ColorInput label="Color" default_value="#228be6"/></div>
                 <div><Carousel with_indicators=true><CarouselSlide>"One"</CarouselSlide><CarouselSlide>"Two"</CarouselSlide><CarouselSlide>"Three"</CarouselSlide></Carousel></div>
-                <div><ScrollArea height="80"><div style="height:280px">"Test"</div></ScrollArea></div>
+                <div data-scroll-test=""><ScrollArea height="80" kind="auto"><div style="height:280px">"Test"</div></ScrollArea></div>
                 <div><ScrollAreaAutosize max_height="80">"Small"</ScrollAreaAutosize></div>
                 <div><Scroller>"Content"</Scroller></div>
                 <div><Marquee repeat=2>"Sample"</Marquee></div>
@@ -169,7 +183,7 @@ fn Examples() -> impl IntoView {
                 <div><Cascader data=folders() label="Destination"/></div>
                 <div><Mentions label="Chat" default_value="Hello @[Ada](1)" name="chat"><Mention slot data=choices([Choice::new("1","Ada"),Choice::new("2","Alice")])/></Mentions></div>
                 <div><Mentions single_line=true placeholder="Write here"/></div>
-                <div><Button on:click=move|_|guided.set(true)>"Start"</Button><Tour active=guided within_portal=false><TourStep slot title="Welcome">"First step"</TourStep><TourStep slot title="Finish" target="#rust .mantine-Toggle-root">"Last step"</TourStep></Tour></div>
+                <div><Button attr:id="start-tour" on:click=move|_|guided.set(true)>"Start"</Button><Tour active=guided within_portal=false><TourStep slot title="Welcome">"First step"</TourStep><TourStep slot title="Finish" target="#rust .mantine-Toggle-root">"Last step"</TourStep></Tour></div>
                 <div><Persona name="Ada Byron" secondary="Writer" status="available"/></div>
                 <div><EmptyState title="Empty" description="Note" indicator=||"!"><EmptyStateActions>"Actions"</EmptyStateActions></EmptyState></div>
                 <div><InputLabel required=true size="md">"Subject"</InputLabel><InputDescription>"Note"</InputDescription><InputError size="sm">"Oops"</InputError><InputSuccess>"Great"</InputSuccess><InputPlaceholder>"Hint"</InputPlaceholder><InputClearButton/></div>
@@ -236,6 +250,39 @@ fn Examples() -> impl IntoView {
                 <div><ScheduleHeaderViewSelect value=ScheduleViewLevel::Week/></div>
                 <div><ScheduleHeaderMonthYearSelect default_date=schedule_day start_year=2022 end_year=2026/></div>
                 <div><div style="height:120px;position:relative"><CurrentTimeIndicator get_current_time=Some(Callback::new(move|_|schedule_day.and_hms_opt(11,30,0).unwrap()))/></div></div>
+                <div><TableScrollContainer min_width="700"><Table><TableTbody><TableTr><TableTd>"Wide"</TableTd></TableTr></TableTbody></Table></TableScrollContainer></div>
+                <div style="width:390px"><ResourcesWeekView default_date=schedule_day events=appointments[2..3].to_vec()
+                    resources=vec![ScheduleResourceData::new("2","Room 2")] groups=vec![ScheduleResourceGroup::new("Team",["2"])]
+                    start_time="09:00:00" end_time="14:00:00" slot_label_format="hh:mm A"
+                    options=ScheduleOptions{
+                        callbacks:ScheduleCallbacks{get_current_time:Some(Callback::new(move|_|at("10:20"))),..Default::default()},
+                        ..Default::default()
+                    }/></div>
+                <div data-resize-month="" style="width:390px">
+                    <ResourcesMonthView default_date=schedule_day events=month_events
+                        resources=vec![ScheduleResourceData::new("1","Room 1"),ScheduleResourceData::new("2","Room 2")]
+                        with_event_resize=true on_event_resize=Callback::new(move |p: SchedulePlacement| {
+                            month_events.update(|events| events[0] = p.candidate)
+                        })/>
+                </div>
+                <div><DayView default_date=schedule_day events=appointments start_time="09:00:00" end_time="14:00:00"
+                    with_current_time_indicator=true highlight_business_hours=true slot_label_interval=30
+                    event_overlap_mode="cascade" with_events_drag_and_drop=true event_drag_interval=5 prevent_event_overlap=true
+                    with_event_resize=true event_resize_interval=15 on_event_resize=Callback::new(|_|{})
+                    on_event_drop=Callback::new(|_|{}) options=ScheduleOptions{
+                        callbacks:ScheduleCallbacks{get_current_time:Some(Callback::new(move|_|date(2024,3,22).and_hms_opt(10,20,0).unwrap())),..Default::default()},
+                        ..Default::default()
+                    }/></div>
+                <div style="width:390px"><MobileMonthView default_date=schedule_day with_week_numbers=true with_weekend_days=false/></div>
+                <div><ButtonGroup>
+                    <Button color="white" auto_contrast=true>"Save"</Button>
+                    <ButtonGroupSection size="lg" color="red" variant="light">"or"</ButtonGroupSection>
+                    <Button color="hsl(60, 100%, 80%)" auto_contrast=true>"Cancel"</Button>
+                </ButtonGroup></div>
+                <div><List icon=||"+" with_padding=true><ListItem><Text color="blue" font_size="sm">"Details"</Text></ListItem></List></div>
+                <div><MantineThemeProvider theme>
+                    <MantineThemeProvider theme=Theme::default()><Center><Button color="yellow">"Yes"</Button></Center></MantineThemeProvider>
+                </MantineThemeProvider></div>
             </main>
             <aside id="actions">
                 <button id="gallery-open" on:click=move|_|gallery.open(vec![
