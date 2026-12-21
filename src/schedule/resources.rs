@@ -15,7 +15,7 @@ use leptos::prelude::*;
 use std::time::Duration;
 
 impl Config {
-    fn by_day(&self) -> bool {
+    pub(super) fn by_day(&self) -> bool {
         self.view == ScheduleViewLevel::Month
             || self.view == ScheduleViewLevel::Week && self.o.layout == "days"
     }
@@ -189,7 +189,7 @@ impl Config {
             self.class(&part, base)
         }
     }
-    fn resource_days(&self, day: CalendarDate) -> Vec<CalendarDate> {
+    pub(super) fn resource_days(&self, day: CalendarDate) -> Vec<CalendarDate> {
         match self.view {
             ScheduleViewLevel::Day => vec![day],
             ScheduleViewLevel::Week => self.week(day),
@@ -201,6 +201,16 @@ impl Config {
                     .collect()
             }
         }
+    }
+    fn label_width(&self) -> String {
+        let view = self.view.as_str();
+        let mut width = format!("var(--resources-{view}-view-resource-label-width)");
+        if !self.o.groups.is_empty() {
+            width.push_str(&format!(
+                " + var(--resources-{view}-view-group-label-width)"
+            ));
+        }
+        width
     }
     fn resource_vars(&self) -> String {
         let mut vars = String::new();
@@ -237,7 +247,6 @@ impl Model {
     fn resource_heading(self, days: &[CalendarDate], slots: &[TimeInterval]) -> AnyView {
         let c = self.cfg();
         let o = &c.o;
-        let view = c.view.as_str();
         let week = c.view == ScheduleViewLevel::Week;
         let format = if !o.weekday_format.is_empty() {
             &o.weekday_format
@@ -246,13 +255,13 @@ impl Model {
         } else {
             "ddd"
         };
-        let width = format!(
-            "calc(var(--resources-{view}-view-resource-label-width) + var(--resources-{view}-view-group-label-width))"
-        );
-        let style = (!o.groups.is_empty()).then(|| format!("flex-basis:{width};min-width:{width}"));
+        let style = (!o.groups.is_empty()).then(|| {
+            let width = c.label_width();
+            format!("flex-basis:calc({width});min-width:calc({width})")
+        });
         let corner = view! {<div class=c.rc("Corner") style=style>{c.label("resources")}</div>};
         let labels=days.iter().map(|&day|{
-            let today=o.highlight_today&&day==c.now().date();
+            let today=c.highlight_today()&&day==c.now().date();
             let label=c.fmt(day,format);
             let width=(!c.by_day()).then(||format!("width:calc(var(--resources-week-view-slot-width) * {})",slots.len()));
             let content=if c.by_day(){
@@ -308,16 +317,20 @@ impl Model {
     fn resource_booking(
         self,
         item: &ScheduleEventData,
-        style: String,
-        hanging: &'static str,
+        mut style: String,
+        segment: Option<&MonthEventSegment<'_>>,
     ) -> AnyView {
         let c = self.cfg();
         let o = &c.o;
         let resize = o.with_event_resize
+            && !item.background
             && !c.locked()
             && o.callbacks
                 .can_resize_event
                 .is_none_or(|f| f.run(item.clone()));
+        let clip_start = segment.is_some_and(|s| s.clip_start);
+        let clip_end = segment.is_some_and(|s| s.clip_end);
+        let hanging = segment.map_or("", |s| s.hanging);
         let event = self.booking(
             item,
             Booking {
@@ -331,45 +344,49 @@ impl Model {
                 horizontal: true,
                 size: if c.by_day() { "sm" } else { "" },
                 hanging,
+                clip_start,
+                clip_end,
                 ..Default::default()
             },
         );
         let id = item.id.clone();
         let handles = resize.then(|| {
-            let value = StoredValue::new(item.clone());
-            [ResizeEdge::Start, ResizeEdge::End].map(|edge| {
-                let side = if edge == ResizeEdge::Start {
-                    "start"
-                } else {
-                    "end"
-                };
-                view! {<div class=c.rc("ResizeHandle") data-edge=side
-                on:pointerdown=move|e|self.resize(value.get_value(),edge,e,true)></div>}
-            })
+            let colors = use_theme().variant(&item.color, &item.variant, Some(true));
+            set(&mut style, "--event-color", &colors.color);
+            let actions = EventActions {
+                resize: Some(Callback::new(move |(item, edge, e)| {
+                    self.resize(item, edge, e, true)
+                })),
+                context: Some(self.drag),
+                ..Default::default()
+            };
+            let start = !clip_start && !matches!(hanging, "start" | "both");
+            let end = !clip_end && !matches!(hanging, "end" | "both");
+            actions.handles(
+                StoredValue::new(item.clone()),
+                c.rc("ResizeHandle"),
+                true,
+                [start, end],
+            )
         });
-        view!{<div class=c.rc("EventWrapper") style=style data-resize-event=id.clone()
-            data-resizing=move||flag(self.drag.resizing.with(|r|r.as_ref().is_some_and(|(key,_)|key==&id)))>
+        view! {<div class=c.rc("EventWrapper") style=style data-resize-event=id.clone()
+            data-resizing=move||flag(self.drag.resizing_edge(&id).is_some())>
             {event}{handles}
-        </div>}.into_any()
+        </div>}
+        .into_any()
     }
     fn resource_calendar(self, days: &[CalendarDate], items: &[&ScheduleEventData]) -> AnyView {
         let c = self.cfg();
         let limit = c.o.max_events_per_time_slot.max(1);
         let cols = days.len().max(1);
-        let mut list = items
-            .iter()
-            .map(|e| {
-                let mut e = (*e).clone();
-                e.background = false;
-                e
-            })
-            .collect::<Vec<_>>();
+        let mut list = items.to_vec();
         list.sort_by_key(|e| !is_multiday_event(e) && !e.spans_whole_days());
         let counts = days
             .iter()
             .map(|&day| list.iter().filter(|e| e.on_date(day)).count())
             .collect::<Vec<_>>();
-        let segments = position_month_events(&list, days, limit);
+        // A resource day grid packs background entries into regular rows, but they stay read-only.
+        let segments = pack_calendar_events(list.iter().map(|&e| (e, false)), days, limit);
         let mut bars = Vec::new();
         let mut singles = Vec::new();
         for seg in segments {
@@ -392,8 +409,7 @@ impl Model {
                 seg.offset(cols),
                 seg.width(cols)
             );
-            let event =
-                self.resource_booking(seg.event, style, if many { seg.hanging } else { "" });
+            let event = self.resource_booking(seg.event, style, many.then_some(&seg));
             if many {
                 bars.push(event);
             } else {
@@ -407,6 +423,7 @@ impl Model {
             .map(|(i, &day)| {
                 let items = list
                     .iter()
+                    .copied()
                     .filter(|e| e.on_date(day))
                     .cloned()
                     .collect::<Vec<_>>();
@@ -476,7 +493,7 @@ impl Model {
                 );
                 style.push_str(&if pos.overlaps>limit{format!("top:calc((100% - 22px) * {} / {limit});height:calc((100% - 22px) / {limit});",pos.column)}
                     else{format!("top:{}%;height:{}%;",pos.offset,pos.width)});
-                timed.push(self.resource_booking(item.event, style, ""));
+                timed.push(self.resource_booking(item.event, style, None));
             }
             if !c.locked() && positioned.len() > limit {
                 let refs = positioned.iter().map(|p| p.event).collect::<Vec<_>>();
@@ -527,10 +544,17 @@ impl Model {
                         span.width(cols)
                     ));
                 }
+                let week = c.view == ScheduleViewLevel::Week;
                 let booking = self.booking(
                     span.event,
                     Booking {
-                        style: "width:100%;height:100%".into(),
+                        style: if week {
+                            "width:100%;height:100%;overflow:visible"
+                        } else {
+                            "width:100%;height:100%"
+                        }
+                        .into(),
+                        sticky_label_offset: week.then(|| c.label_width()),
                         nowrap: true,
                         horizontal: true,
                         ..Default::default()
@@ -562,7 +586,6 @@ impl Model {
                         label,
                         days.len(),
                         index * days.len() + i,
-                        String::new(),
                     )
                 })
                 .collect_view()
@@ -588,7 +611,6 @@ impl Model {
                     label,
                     cols,
                     index * cols + i,
-                    String::new(),
                 )
             })
             .collect_view()
@@ -597,7 +619,7 @@ impl Model {
     fn resource_indicator(self, days: &[CalendarDate]) -> AnyView {
         let c = self.cfg();
         let o = &c.o;
-        if !o.with_current_time_indicator || c.by_day() || days.is_empty() {
+        if o.with_current_time_indicator == Some(false) || c.by_day() || days.is_empty() {
             return ().into_any();
         }
         let days = days.to_vec();
@@ -612,13 +634,12 @@ impl Model {
             let c=self.cfg();let o=&c.o;
             let now=clock.get();
             if !is_in_time_range(now.time(),axis.start,axis.end){return None;}
-            let i=days.iter().position(|d|*d==now.date()||o.force_current_time_indicator&&(days.len()==1||day_of_week(*d)==day_of_week(now.date())))?;
+            let i=c.indicator_index(&days,now.date())?;
             let left=(100.*i as f64+get_current_time_position(now.time(),Some(axis)))/days.len()as f64;
-            let prefix=c.view.as_str();
-            let mut labels=format!("var(--resources-{prefix}-view-resource-label-width)");
-            if !o.groups.is_empty(){labels.push_str(&format!(" + var(--resources-{prefix}-view-group-label-width)"));}
-            let style=format!("--indicator-left-offset:calc({labels} + (100% - ({labels})) * {left} / 100);");
+            let labels=c.label_width();
             let label=format_date_time(now,&o.slot_label_format,&o.locale);
+            let width=time_bubble_width(&label);
+            let style=format!("--indicator-left-offset:calc({labels} + (100% - ({labels})) * {left} / 100);--_time-bubble-width:{width};");
             let bubble=if o.with_current_time_bubble{
                 view!{<div class=c.rc("CurrentTimeIndicatorTimeBubble")>{label}</div>}.into_any()
             }else{view!{<div class=c.rc("CurrentTimeIndicatorThumb")></div>}.into_any()};
@@ -651,12 +672,32 @@ impl Model {
             let resource=row.resource;
             let label=o.callbacks.render_resource_label.map_or_else(||resource.label.clone().into_any(),|f|f.run(resource.clone()));
             let items=events.iter().filter(|e|e.resource_id.as_ref()==Some(&resource.id)).collect::<Vec<_>>();
-            let (events,all)=if c.by_day(){(self.resource_calendar(&days,&items),0)}else{self.resource_timeline(&days,&items)};
+            let (events,all)=if !c.by_day(){
+                self.resource_timeline(&days,&items)
+            }else if o.with_event_resize && !c.locked(){
+                let id = resource.id.clone();
+                let days = days.clone();
+                let items = items.into_iter().cloned().collect::<Vec<_>>();
+                let preview = Memo::new(move |_| self.resize_preview.with(|p| {
+                    p.as_ref().map(|p| &p.placement.candidate)
+                        .filter(|e| e.resource_id.as_ref() == Some(&id)).cloned()
+                }));
+                let draw = move || preview.with(|candidate| {
+                    let events = items.iter().map(|e| {
+                        candidate.as_ref().filter(|v| v.id == e.id).unwrap_or(e)
+                    }).collect::<Vec<_>>();
+                    self.resource_calendar(&days, &events)
+                });
+                (draw.into_any(),0)
+            }else{
+                (self.resource_calendar(&days,&items),0)
+            };
             let style=(all>0).then(||format!("min-height:max(var(--resources-{pref}-view-row-height), calc({all} * (var(--resources-{pref}-view-all-day-height) + 2px) + 4px))"));
             let cells=self.resource_cells(resource,index,&days,&slots);
+            let preview=(!c.by_day()).then(||self.drag_preview(&days,Some(&resource.id),&c.key("DragPreview"),c.rc("DragPreview")));
             view!{<div class=c.rc("Row") data-resource=resource.id.clone()>
                 {group}<div class=c.rc("ResourceLabel") data-has-groups=flag(!o.groups.is_empty())>{label}</div>
-                <div class=c.rc("RowSlots") style=style>{events}{cells}</div>
+                <div class=c.rc("RowSlots") style=style>{events}{preview}{cells}</div>
             </div>}
         }).collect_view();
         let viewport = NodeRef::<leptos::html::Div>::new();

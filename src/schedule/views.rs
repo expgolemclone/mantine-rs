@@ -47,8 +47,10 @@ macro_rules! schedule_component {
             #[prop(optional)] max_events_per_time_slot: Option<usize>,
             #[prop(optional, into)] event_overlap_mode: Option<EventOverlapMode>,
             #[prop(optional)] with_events_drag_and_drop: Option<bool>,
+            #[prop(optional)] event_drag_interval: Option<u32>,
             #[prop(optional)] with_drag_slot_select: Option<bool>,
             #[prop(optional)] with_event_resize: Option<bool>,
+            #[prop(optional)] event_resize_interval: Option<u32>,
             #[prop(optional)] prevent_event_overlap: Option<bool>,
             #[prop(optional)] with_interactive_background_events: Option<bool>,
             #[prop(optional)] highlight_business_hours: Option<bool>,
@@ -71,13 +73,13 @@ macro_rules! schedule_component {
         ) -> impl IntoView {
             let mut o = options;
             if let Some(t) = start_time.and_then(|t| parse_time_string(&t)) {
-                o.time_axis.start = t;
+                o.start_time = t;
             }
             if let Some(t) = end_time.and_then(|t| parse_time_string(&t)) {
-                o.time_axis.end = t;
+                o.end_time = t;
             }
             if let Some(n) = slot_label_interval {
-                o.time_axis.label_interval = n;
+                o.slot_label_interval = n;
             }
             if let Some(v) = first_day_of_week {
                 o.first_day_of_week = Some(v);
@@ -103,9 +105,7 @@ macro_rules! schedule_component {
             if let Some(v) = consistent_weeks {
                 o.consistent_weeks = v;
             }
-            if let Some(v) = highlight_today {
-                o.highlight_today = v;
-            }
+            o.highlight_today = highlight_today.or(o.highlight_today);
             if let Some(v) = with_header {
                 o.with_header = v;
             }
@@ -118,9 +118,8 @@ macro_rules! schedule_component {
             if let Some(v) = with_sub_hour_grid_lines {
                 o.with_sub_hour_grid_lines = v;
             }
-            if let Some(v) = with_current_time_indicator {
-                o.with_current_time_indicator = v;
-            }
+            o.with_current_time_indicator =
+                with_current_time_indicator.or(o.with_current_time_indicator);
             if let Some(v) = with_current_time_bubble {
                 o.with_current_time_bubble = v;
             }
@@ -157,12 +156,14 @@ macro_rules! schedule_component {
             if let Some(v) = event_overlap_mode {
                 o.event_overlap_mode = v;
             }
+            o.event_drag_interval = event_drag_interval.or(o.event_drag_interval);
             if let Some(v) = with_events_drag_and_drop {
                 o.with_events_drag_and_drop = v;
             }
             if let Some(v) = with_drag_slot_select {
                 o.with_drag_slot_select = v;
             }
+            o.event_resize_interval = event_resize_interval.or(o.event_resize_interval);
             if let Some(v) = with_event_resize {
                 o.with_event_resize = v;
             }

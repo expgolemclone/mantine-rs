@@ -222,7 +222,7 @@ impl Model {
                     return view!{<div class=class data-slot="calendar" data-day-placeholder="true" data-static="true" style=props.style></div>}.into_any();
                 }
                 let in_order=Some(day)==start&&!locked&&!hidden;
-                let today=o.highlight_today&&day==c.now().date();
+                let today=c.highlight_today()&&day==c.now().date();
                 let aria=opt(props.aria_label).unwrap_or_else(||c.fmt(day,"MMMM D, YYYY"));
                 let locked=locked||props.disabled||hidden;
                 let content=if hidden{().into_any()}else if month_grid{
@@ -270,6 +270,14 @@ impl Model {
                 crate::radius(&o.radius)
             },
         );
+        let columns = c.week(day).len();
+        if columns < 7 {
+            set(
+                &mut vars,
+                "--mobile-month-view-columns",
+                &columns.to_string(),
+            );
+        }
         let calendar = self.calendar_grid(day, events, Grid::Mobile);
         let back = move |_| {
             if let Some(f) = self.cfg().o.callbacks.on_year_click {
@@ -300,16 +308,17 @@ impl Model {
             view! {{header}{items}}
         };
         let dir = use_direction();
-        view!{<div class=c.class("mobileMonthView",MOBILE_MONTH_VIEW) style=c.css("mobileMonthView",&vars)>
+        view!{<div class=c.class("mobileMonthView",MOBILE_MONTH_VIEW) style=c.css("mobileMonthView",&vars)
+            data-with-week-numbers=flag(o.with_week_numbers) data-without-weekend-days=flag(columns<7)>
             <div class=c.class("mobileMonthViewHeader",MOBILE_MONTH_VIEW_HEADER)>
                 <button type="button" class=button(&c.class("mobileMonthViewHeaderBackButton",MOBILE_MONTH_VIEW_HEADER_BACK_BUTTON))
-                    tabindex=if locked{-1}else{0} aria-label=c.label("year") on:click=back>
+                    tabindex=if locked{-1}else{0} data-static=flag(locked) on:click=back>
                     <AccordionChevron size=20. attr:style=move||format!("width:calc(1.25rem * var(--mantine-scale));height:calc(1.25rem * var(--mantine-scale));display:block;transform:rotate({}deg)",if dir.get()==Direction::Rtl{-90}else{90})/>
+                    {day.year()}
                 </button>
                 {self.text("mobileMonthViewHeaderLabel",MOBILE_MONTH_VIEW_HEADER_LABEL,c.fmt(day,"MMMM YYYY"))}
             </div>
-            <div class=c.class("mobileMonthViewCalendar",MOBILE_MONTH_VIEW_CALENDAR) data-slot-grid="mobile" data-with-weekdays=flag(o.with_week_days)
-                data-with-week-numbers=flag(o.with_week_numbers)>{calendar}</div>
+            <div class=c.class("mobileMonthViewCalendar",MOBILE_MONTH_VIEW_CALENDAR) data-slot-grid="mobile" data-with-weekdays=flag(o.with_week_days)>{calendar}</div>
             <div class=c.class("mobileMonthViewEventsList",MOBILE_MONTH_VIEW_EVENTS_LIST)>{list}</div>
         </div>}.into_any()
     }

@@ -274,7 +274,7 @@ pub fn ScheduleHeaderMonthYearSelect(
         view! {<div node_ref=node class=class popover="manual" role="dialog" style=style data-with-months=flag(with_months)>{month_list}{years}</div>}
     };
     view! {<ScheduleHeaderControl selector styles=header radius attr:id=target attr:data-with-months=flag(with_months)
-        attr:aria-haspopup="dialog" attr:aria-expanded=move||opened.get().to_string() on:click=move|_|opened.update(|v|*v=!*v)>
+        attr:aria-haspopup="dialog" attr:aria-expanded=move||opened.get().to_string() on:click=move|_|opened.update(|v| *v = !*v)>
         {label}
     </ScheduleHeaderControl>{move||opened.get().then(&popup)}}
 }

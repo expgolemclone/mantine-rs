@@ -7,7 +7,7 @@ use crate::{
     dates::*,
     theme::*,
 };
-use chrono::Datelike;
+use chrono::{Datelike, Timelike};
 use leptos::prelude::*;
 
 impl Model {
@@ -24,10 +24,22 @@ impl Model {
         let all = (!week && o.with_all_day_slots).then(
             || view! {<div class=class.clone() data-all-day="true">{c.label("allDay")}</div>},
         );
-        let labels=get_slot_label_groups(&slots).into_iter().map(|group|{
-            let height=group.slots_count as f64*axis.interval_minutes as f64/60.;
-            let label=group.is_label_start.then(||format_date_time(self.date.get_untracked().and_time(group.start_time),&o.slot_label_format,&o.locale));
-            view!{<div class=class.clone() style=format!("--slot-label-size:{height}") data-hour-start=flag(week&&group.is_hour_start)>{label}</div>}
+        let day = self.date.get_untracked();
+        let labels = get_slot_label_groups(&slots).into_iter().map(|group| {
+            let height = group.slots_count as f64 * axis.interval_minutes as f64 / 60.;
+            let label = group.is_label_start.then(|| {
+                format_date_time(day.and_time(group.start_time), &o.slot_label_format, &o.locale)
+            });
+            let hours = get_business_hours_state(
+                group.start_time, group.end_time,
+                o.business_hours[day_of_week(day) as usize], o.highlight_business_hours,
+            );
+            let [inside, outside, partial] = get_business_hours_mod(hours);
+            view! {<div class=class.clone() style=format!("--slot-label-size:{height};{}", hours.css())
+                data-hour-start=flag(week && group.is_hour_start) data-sub-hour=flag(!group.is_hour_start)
+                data-business-hours=flag(inside) data-non-business-hours=flag(outside) data-partial-business-hours=flag(partial)>
+                {label}
+            </div>}
         }).collect_view();
         let root = if week {
             c.class("weekViewSlotLabels", w::WEEK_VIEW_SLOT_LABELS)
@@ -44,7 +56,6 @@ impl Model {
         label: String,
         columns: usize,
         index: usize,
-        style: String,
     ) -> AnyView {
         let c = self.cfg();
         let o = &c.o;
@@ -70,7 +81,12 @@ impl Model {
             o.highlight_business_hours && !all_day,
         );
         let [inside, outside, partial] = get_business_hours_mod(hours);
-        let style = format!("{style};{};{}", hours.css(), props.style);
+        let mut style = hours.css();
+        if !all_day && !c.resources {
+            let size = f64::from(c.axis().interval_minutes) / 60.;
+            set(&mut style, "--slot-size", &size.to_string());
+        }
+        style.push_str(&props.style);
         let class = join(&[&button(class), &props.class]);
         let label = opt(props.aria_label).unwrap_or(label);
         let copy = slot.clone();
@@ -82,13 +98,12 @@ impl Model {
                 f.run((copy.clone(), e));
             }
         };
-        let time_axis = !all_day && matches!(kind, "week-time" | "day-time");
         let btn = view! {<button type="button" class=class style=style disabled=props.disabled
         aria-label=label tabindex=if locked||index!=0{-1}else{0} data-static=flag(c.locked())
-        data-first=flag(kind=="day-time"&&index==0) data-hour-start=flag(!all_day&&start.format("%M%S").to_string()=="0000")
+        data-first=flag(kind=="day-time"&&index==0) data-hour-start=flag(!all_day&&start.minute()==0&&start.second()==0)
         data-business-hours=flag(inside) data-non-business-hours=flag(outside) data-partial-business-hours=flag(partial)
-        data-all-day=flag(kind=="day-all") data-weekend=flag(!time_axis&&c.resources&&c.weekend(day))
-        data-today=flag(c.resources&&o.highlight_today&&day==c.now().date())
+        data-all-day=flag(kind=="day-all") data-weekend=flag(c.resources&&c.weekend(day))
+        data-today=flag(c.resources&&c.highlight_today()&&day==c.now().date())
         on:click=click></button>};
         self.bind_slot(btn.into_any(), slot, kind, columns, locked)
     }
@@ -114,16 +129,7 @@ impl Model {
             .map(|(i, interval)| {
                 let slot = ScheduleSlot::timed(day, interval);
                 let label = format!("{} {} - {}", prefix, interval.start_time, interval.end_time);
-                let size = axis.interval_minutes as f64 / 60.;
-                self.slot_button(
-                    slot,
-                    kind,
-                    &class,
-                    label,
-                    count,
-                    i + count * day_index,
-                    format!("--slot-size:{size}"),
-                )
+                self.slot_button(slot, kind, &class, label, count, i + count * day_index)
             })
             .collect_view()
             .into_any()
@@ -212,13 +218,20 @@ impl Model {
                     Booking {
                         style,
                         resize: true,
+                        cascade: o.event_overlap_mode == EventOverlapMode::Cascade,
                         hanging: if week { "none" } else { "" },
                         ..Default::default()
                     },
                 )
             })
             .collect_view();
-        view! {{background}{timed}}.into_any()
+        let (part, base) = if week {
+            ("weekViewDragPreview", w::WEEK_VIEW_DRAG_PREVIEW)
+        } else {
+            ("dayViewDragPreview", d::DAY_VIEW_DRAG_PREVIEW)
+        };
+        let preview = self.drag_preview(&[day], None, part, c.class(part, base));
+        view! {{background}{timed}{preview}}.into_any()
     }
     fn scroll_time(self, area: NodeRef<leptos::html::Div>) {
         let c = self.cfg();
@@ -291,7 +304,6 @@ impl Model {
             format!("{} {}", c.label("timeSlot"), c.label("allDay")),
             1,
             0,
-            String::new(),
         );
         view!{<div class=c.class("dayViewAllDay",d::DAY_VIEW_ALL_DAY)>
             <div class=c.class("dayViewAllDayEvents",d::DAY_VIEW_ALL_DAY_EVENTS)>{bg}{bookings}{more}</div>
@@ -315,17 +327,17 @@ impl Model {
             let c=m.cfg();let o=&c.o;
             let area=NodeRef::new();m.scroll_time(area);
             let all=o.with_all_day_slots.then(||m.day_all(day,events));
-            let indicator=(o.with_current_time_indicator&&(o.force_current_time_indicator||c.now().date()==day)).then(||view!{
-                <CurrentTimeIndicator selector=c.selector with_time_bubble=o.with_current_time_bubble axis=c.axis()
+            let indicator=c.indicator_index(&[day],c.now().date()).map(|_|view!{
+                <CurrentTimeIndicator selector=c.selector with_time_bubble=o.with_current_time_bubble with_thumb=!o.with_current_time_bubble axis=c.axis() styles=c.styles.clone()
                     current_time_format=o.slot_label_format.clone() locale=o.locale.clone() get_current_time=o.callbacks.get_current_time
-                    start_offset="calc(var(--day-view-slot-labels-width) * -1)" time_bubble_start_offset="calc(var(--day-view-slot-labels-width) * -1 + 30px)"/>
+                    start_offset="calc(var(--day-view-slot-labels-width) * -1)" end_offset="0rem" time_bubble_start_offset="calc(var(--day-view-slot-labels-width) * -1 + 30px)"/>
             });
             let content=view!{<div class=c.class("dayViewInner",d::DAY_VIEW_INNER) data-slot-grid="day">
                 {m.time_labels(false)}
                 <div class=c.class("dayViewSlots",d::DAY_VIEW_SLOTS)>
                     {all}
                     <div class=c.class("dayViewTimeSlots",d::DAY_VIEW_TIME_SLOTS)>
-                        {m.day_events(day,false,events)}{m.day_slots(day,false,0)}{indicator}
+                        {m.day_events(day,false,events)}{indicator}{m.day_slots(day,false,0)}
                     </div>
                 </div>
             </div>};
@@ -399,7 +411,6 @@ impl Model {
                     format!("{} {day}", c.label("allDay")),
                     cols,
                     i,
-                    String::new(),
                 )
             })
             .collect_view();
@@ -433,9 +444,9 @@ impl Model {
             let area=NodeRef::new();m.scroll_time(area);
             let days=c.week(day);let cols=days.len();
             let now=c.now().date();
-            let today=|d|o.highlight_today&&d==now;
+            let today=|d|c.highlight_today()&&d==now;
             let mut sheet=format!("--event-raise-delay:{}ms;--number-of-days:{cols};",o.event_overlap_raise_delay);
-            let current=days.iter().position(|d|*d==now||o.force_current_time_indicator&&day_of_week(*d)==day_of_week(now));
+            let current=c.indicator_index(&days,now);
             let number=o.with_week_number.then(||view!{
                 <div class=c.class("weekViewWeekLabel",w::WEEK_VIEW_WEEK_LABEL)>{c.label("week")}</div>
                 <div class=c.class("weekViewWeekNumber",w::WEEK_VIEW_WEEK_NUMBER)>{get_week_number(day)}</div>
@@ -459,9 +470,10 @@ impl Model {
                 </div>}
             }).collect_view();
             let all=o.with_all_day_slots.then(||m.week_all(&days,events));
-            let indicator=current.filter(|_|o.with_current_time_indicator).map(|i|{
+            let indicator=current.map(|i|{
                 set(&mut sheet,"--indicator-offset-index",&(i+1).to_string());
                 view!{<CurrentTimeIndicator selector=c.selector axis=c.axis() with_time_bubble=o.with_current_time_bubble
+                    with_thumb={i!=0 || !o.with_current_time_bubble} styles=c.styles.clone()
                     current_time_format=o.slot_label_format.clone() locale=o.locale.clone() get_current_time=o.callbacks.get_current_time
                     start_offset="calc(100% - (100% / var(--number-of-days)) * (var(--number-of-days) - var(--indicator-offset-index) + 1) + ((var(--number-of-days) - var(--indicator-offset-index) + 1) * var(--indicator-labels-offset)))"
                     end_offset="calc((100% / var(--number-of-days)) * (var(--number-of-days) - var(--indicator-offset-index)) - (var(--number-of-days) - var(--indicator-offset-index)) * var(--indicator-labels-offset))"
@@ -473,7 +485,7 @@ impl Model {
                     {headings}
                 </div>
                 {all}
-                <div class=c.class("weekViewInner",w::WEEK_VIEW_INNER)>{m.time_labels(true)}{columns}{indicator}</div>
+                <div class=c.class("weekViewInner",w::WEEK_VIEW_INNER)>{m.time_labels(true)}{indicator}{columns}</div>
             };
             view!{<div class=c.class("weekViewRoot",w::WEEK_VIEW_ROOT) style=c.css("weekViewRoot",&sheet)
                 data-slot-grid="week" data-with-weekends=flag(o.with_weekend_days) data-hide-sub-hour-grid-lines=flag(!o.with_sub_hour_grid_lines)

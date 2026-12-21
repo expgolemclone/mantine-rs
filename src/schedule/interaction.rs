@@ -1,6 +1,5 @@
 use super::{axis::*, controls::*, events::*, model::*};
 use crate::{dates::*, dom, theme::*};
-use chrono::Duration;
 use gloo_events::EventListener;
 use leptos::{
     ev,
@@ -92,37 +91,49 @@ pub fn handle_resources_grid_key_down(event: &KeyboardEvent, columns: usize) {
     }
 }
 
-#[derive(Clone)]
+#[derive(Clone, PartialEq)]
+pub(super) enum DropTarget {
+    Slot(ScheduleSlot),
+    Preview {
+        day: CalendarDate,
+        resource: Option<String>,
+        start: f64,
+        span: f64,
+        invalid: bool,
+    },
+}
+
+#[derive(Clone, PartialEq)]
+pub(super) struct ResizePreview {
+    pub placement: SchedulePlacement,
+    pub invalid: bool,
+}
+
+#[derive(Clone, Default)]
 pub(super) struct Booking {
     pub style: String,
     pub size: &'static str,
     pub hanging: &'static str,
     pub nowrap: bool,
     pub resize: bool,
+    pub cascade: bool,
     pub horizontal: bool,
     pub background_class: String,
     pub handle_class: String,
     pub clip_start: bool,
     pub clip_end: bool,
-}
-impl Default for Booking {
-    fn default() -> Self {
-        Self {
-            style: String::new(),
-            size: "",
-            hanging: "",
-            nowrap: false,
-            resize: false,
-            horizontal: false,
-            background_class: String::new(),
-            handle_class: String::new(),
-            clip_start: false,
-            clip_end: false,
-        }
-    }
+    pub sticky_label_offset: Option<String>,
 }
 
 impl Model {
+    // Pointer release also generates a click on the resized event or selected slot.
+    fn suppress_next_click(self) {
+        self.suppress_click.set_value(true);
+        request_animation_frame(move || {
+            self.suppress_click.try_set_value(false);
+        });
+    }
+
     pub fn bind_interaction(self) {
         Effect::new(move |_| {
             if self.range.get().is_some() {
@@ -130,7 +141,7 @@ impl Model {
                     if let Some((a, b)) = self.range.get_untracked() {
                         self.range.set(None);
                         if a != b {
-                            self.suppress_click.set_value(true);
+                            self.suppress_next_click();
                             if let Some(f) = self.cfg().o.callbacks.on_slot_drag_end {
                                 f.run(ScheduleSlot {
                                     start: a.start.min(b.start),
@@ -139,9 +150,6 @@ impl Model {
                                     all_day: a.all_day,
                                 });
                             }
-                            request_animation_frame(move || {
-                                self.suppress_click.try_set_value(false);
-                            });
                         }
                     }
                 };
@@ -152,10 +160,7 @@ impl Model {
             }
         });
         Effect::new(move |_| {
-            if self.drag.is_dragging()
-                || self.range.with(Option::is_some)
-                || self.drag.resizing.with(Option::is_some)
-            {
+            if self.drag.is_dragging() || self.range.with(Option::is_some) {
                 StoredValue::new_local(EventListener::new(&document(), "keydown", move |e| {
                     if e.unchecked_ref::<KeyboardEvent>().key() == "Escape" {
                         self.range.set(None);
@@ -224,7 +229,7 @@ impl Model {
         e: PointerEvent,
         horizontal: bool,
     ) {
-        if e.button() != 0 {
+        if e.button() != 0 || self.drag.resizing.with_untracked(Option::is_some) {
             return;
         }
         e.prevent_default();
@@ -240,106 +245,108 @@ impl Model {
         else {
             return;
         };
-        let c = self.cfg();
-        let o = &c.o;
-        let rect = element.get_bounding_client_rect();
-        let pixels = if horizontal {
-            rect.width()
-        } else {
-            rect.height()
-        };
-        if pixels <= 0. {
+        let Some(grid) = element.parent_element() else {
             return;
-        }
-        let time_per_pixel = item.duration().num_seconds() as f64 / pixels;
+        };
+        let c = self.cfg();
+        let by_day = horizontal && c.by_day();
         let axis = c.axis();
-        let snap = if c.resources
-            && (c.view == super::header::ScheduleViewLevel::Month || c.o.layout == "days")
-        {
-            86400
+        let snap = c.o.event_resize_interval;
+        let days = if horizontal {
+            c.resource_days(self.date.get_untracked())
         } else {
-            clamp_interval_minutes(o.event_resize_interval.unwrap_or(axis.interval_minutes)) as i64
-                * 60
+            vec![item.start.date()]
         };
-        let direction = if horizontal && dom::rtl(&element) {
-            -1.
-        } else {
-            1.
-        };
-        let point = move |e: &PointerEvent| {
-            if horizontal {
-                e.client_x()
-            } else {
-                e.client_y()
-            }
-        };
-        let begin = point(&e);
+        let day_index = days
+            .iter()
+            .position(|d| *d == item.start.date())
+            .unwrap_or_default();
         let pointer = e.pointer_id();
-        self.drag.resizing.set(Some((item.id.clone(), edge)));
-        let proposed = move |ev: &PointerEvent| {
-            let delta = f64::from(point(ev) - begin) * direction * time_per_pixel;
-            let ticks = (delta / snap as f64).round() as i64;
-            let mut candidate = item.clone();
-            let change = Duration::seconds(ticks * snap);
-            match edge {
-                ResizeEdge::Start => {
-                    candidate.start = (item.start + change).min(item.end - Duration::seconds(snap))
-                }
-                ResizeEdge::End => {
-                    candidate.end = (item.end + change).max(item.start + Duration::seconds(snap))
-                }
-            }
-            SchedulePlacement {
-                action: ScheduleAction::Resize(edge),
-                event: item.clone(),
-                candidate,
-            }
-        };
-        let moved = proposed.clone();
-        let listeners = StoredValue::new_local(Vec::<EventListener>::new());
         let base = element.get_attribute("style").unwrap_or_default();
-        let el = element.clone();
+        let restore = element.clone();
         let saved = base.clone();
+        self.drag.resizing.set(Some((item.id.clone(), edge)));
         let clear = move || {
-            let _ = el.set_attribute("style", &saved);
+            if !by_day {
+                let _ = restore.set_attribute("style", &saved);
+            }
             self.drag.resizing.set(None);
-            listeners.set_value(Vec::new());
+            self.resize_preview.set(None);
+            self.resize_listeners.set_value(Vec::new());
         };
         let cancel = clear.clone();
         let finish = clear.clone();
-        listeners.set_value(vec![
+        self.resize_listeners.set_value(vec![
             EventListener::new(&window(), "pointermove", move |raw| {
                 let e = raw.unchecked_ref::<PointerEvent>();
                 if e.pointer_id() != pointer {
                     return;
                 }
-                let proposal = moved(e);
-                let span = proposal.candidate.duration().num_seconds() as f64 / time_per_pixel;
-                let size = if horizontal { "width" } else { "height" };
-                let offset = if edge == ResizeEdge::Start {
-                    pixels - span
+                let bounds = grid.get_bounding_client_rect();
+                let x = f64::from(e.client_x());
+                let candidate = if by_day {
+                    let fraction =
+                        get_day_relative_percent(x, bounds.left(), bounds.width(), 0, 1) / 100.;
+                    let index = (fraction * days.len() as f64) as usize;
+                    calculate_month_resize_dates(&item, edge, days[index.min(days.len() - 1)])
                 } else {
-                    0.
+                    let fraction = if horizontal {
+                        get_day_relative_percent(
+                            x,
+                            bounds.left(),
+                            bounds.width(),
+                            day_index,
+                            days.len(),
+                        ) / 100.
+                    } else {
+                        (f64::from(e.client_y()) - bounds.top()) / bounds.height().max(1.)
+                    };
+                    calculate_resize_time(&item, edge, fraction, axis, snap)
                 };
-                let axis = if horizontal { "X" } else { "Y" };
-                let _ = element.set_attribute(
-                    "style",
-                    &format!("{base};{size}:{span}px;transform:translate{axis}({offset}px);"),
-                );
-            }),
-            EventListener::new(&window(), "pointerup", move |raw| {
-                let e = raw.unchecked_ref::<PointerEvent>();
-                if e.pointer_id() != pointer {
+                if self.resize_preview.with_untracked(|p| {
+                    p.as_ref()
+                        .is_some_and(|p| p.placement.candidate == candidate)
+                }) {
                     return;
                 }
-                let next = proposed(e);
-                let active = self.drag.resizing.get_untracked().is_some();
+                if !by_day {
+                    let (start, span) = get_day_position(&candidate, item.start.date(), axis);
+                    let position = if horizontal {
+                        let count = days.len() as f64;
+                        let left = (day_index as f64 * 100. + start) / count;
+                        format!("left:{left}%;width:{}%;right:auto", span / count)
+                    } else {
+                        format!("top:{start}%;height:{span}%;bottom:auto")
+                    };
+                    let _ = element.set_attribute("style", &format!("{base};{position}"));
+                }
+                let placement = SchedulePlacement {
+                    action: ScheduleAction::Resize(edge),
+                    event: item.clone(),
+                    candidate,
+                };
+                let invalid = self.accepted(&placement).is_err();
+                self.resize_preview
+                    .set(Some(ResizePreview { placement, invalid }));
+            }),
+            EventListener::new(&window(), "pointerup", move |raw| {
+                if raw.unchecked_ref::<PointerEvent>().pointer_id() != pointer {
+                    return;
+                }
+                let last = self.resize_preview.get_untracked();
+                self.suppress_next_click();
                 finish();
-                if active && next.event != next.candidate {
-                    self.commit(next);
+                if let Some(ResizePreview { placement, .. }) = last
+                    && placement.event != placement.candidate
+                {
+                    self.commit(placement);
                 }
             }),
-            EventListener::new(&window(), "pointercancel", move |_| cancel()),
+            EventListener::new(&window(), "pointercancel", move |raw| {
+                if raw.unchecked_ref::<PointerEvent>().pointer_id() == pointer {
+                    cancel();
+                }
+            }),
             EventListener::new(&window(), "keydown", move |raw| {
                 if raw.unchecked_ref::<KeyboardEvent>().key() == "Escape" {
                     clear();
@@ -351,6 +358,13 @@ impl Model {
         let c = self.cfg();
         let o = &c.o;
         let cb = &o.callbacks;
+        let on_event_click = cb.on_event_click.map(|f| {
+            Callback::new(move |args| {
+                if !self.suppress_click.get_value() {
+                    f.run(args);
+                }
+            })
+        });
         let interactive = !c.locked() && (!item.background || o.with_interactive_background_events);
         let draggable = interactive
             && o.with_events_drag_and_drop
@@ -363,7 +377,7 @@ impl Model {
         let resize = with_resize.then(|| {
             Callback::new(move |(event, edge, e)| self.resize(event, edge, e, horizontal))
         });
-        if item.background {
+        if item.background && !(c.resources && c.by_day()) {
             let styles = c
                 .styles
                 .clone()
@@ -371,56 +385,159 @@ impl Model {
                 .style("backgroundEvent", b.style)
                 .class("backgroundEventResizeHandle", b.handle_class);
             return view!{<ScheduleBackgroundEvent event=item.clone() interactive with_resize horizontal styles
-                on_event_click=cb.on_event_click on_resize_start=resize render_event_body=cb.render_event_body/>}.into_any();
+                on_event_click on_resize_start=resize render_event_body=cb.render_event_body/>}.into_any();
         }
-        let styles = c.styles.clone().style("event", c.css("event", &b.style));
+        let mut styles = c.styles.clone().style("event", c.css("event", &b.style));
+        let mut render_event_body = cb.render_event_body;
+        if let Some(offset) = b.sticky_label_offset {
+            styles = styles.style("eventInner", c.css("eventInner",
+                "display:block;overflow:visible;line-height:var(--resources-week-view-all-day-height)"));
+            let render = render_event_body;
+            let style = format!(
+                "position:sticky;inset-inline-start:calc({offset} + 5px);display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis"
+            );
+            render_event_body = Some(Callback::new(move |event: ScheduleEventData| {
+                let content = match render {
+                    Some(f) => f.run(event),
+                    None => event.title.into_any(),
+                };
+                view! {<span style=style.clone()>{content}</span>}.into_any()
+            }));
+        }
         let end = Callback::new(move |_| {
             self.target.set(None);
             if let Some(f) = self.cfg().o.callbacks.on_event_drag_end {
                 f.run(());
             }
         });
-        view!{<ScheduleEvent event=item.clone() selector=c.selector radius=if o.radius.is_empty(){"sm".to_string()}else{o.radius.clone()}
+        let selector = if c.selector == "DayView" {
+            c.selector
+        } else {
+            "ScheduleEvent"
+        };
+        let key = item.id.clone();
+        let invalid = move || {
+            flag(self.resize_preview.with(|p| {
+                p.as_ref()
+                    .is_some_and(|p| p.invalid && p.placement.event.id == key)
+            }))
+        };
+        view!{<ScheduleEvent event=item.clone() selector radius=if o.radius.is_empty(){"sm".to_string()}else{o.radius.clone()}
             mode=o.mode size=b.size auto_size=true nowrap=b.nowrap hanging=b.hanging draggable with_resize horizontal styles
-            on_event_click=cb.on_event_click on_resize_start=resize render_event_body=cb.render_event_body
+            on_event_click on_resize_start=resize render_event_body
             on_event_drag_start=cb.on_event_drag_start on_event_drag_end=Some(end)
-            attr:data-clip-start=flag(b.clip_start) attr:data-clip-end=flag(b.clip_end)/>
+            attr:data-invalid=invalid attr:data-cascade=flag(b.cascade) attr:data-clip-start=flag(b.clip_start) attr:data-clip-end=flag(b.clip_end)/>
         }.into_any()
     }
-    fn drop(self, e: DragEvent, slot: ScheduleSlot, horizontal: bool) {
+    fn drop_proposal(
+        self,
+        item: ScheduleEventData,
+        slot: &ScheduleSlot,
+        e: &DragEvent,
+    ) -> SchedulePlacement {
         let c = self.cfg();
-        let o = &c.o;
-        let cb = &o.callbacks;
-        e.prevent_default();
-        self.target.set(None);
-        if let Some(item) = self.drag.dragged.get_untracked() {
-            let mut candidate = if slot.all_day {
-                calculate_month_drop_date(&item, slot.start.date())
-            } else {
-                let fraction = e
-                    .target()
-                    .and_then(|t| t.dyn_into::<Element>().ok())
-                    .and_then(|el| el.closest("[data-slot]").ok().flatten())
+        let mut candidate = if slot.all_day {
+            calculate_month_drop_date(&item, slot.start.date())
+        } else {
+            let fraction =
+                c.o.event_drag_interval
+                    .and_then(|_| {
+                        e.target()?
+                            .dyn_into::<Element>()
+                            .ok()?
+                            .closest("[data-slot]")
+                            .ok()?
+                    })
                     .map_or(0., |el| {
                         let rect = el.get_bounding_client_rect();
-                        if horizontal {
+                        if c.resources {
                             (f64::from(e.client_x()) - rect.left()) / rect.width().max(1.)
                         } else {
                             (f64::from(e.client_y()) - rect.top()) / rect.height().max(1.)
                         }
                     })
                     .clamp(0., 1.);
-                calculate_drop_time(&item, slot.start, fraction, c.axis(), o.event_drag_interval)
-            };
-            if slot.resource_id.is_some() {
-                candidate.resource_id = slot.resource_id;
+            calculate_drop_time(
+                &item,
+                slot.start,
+                fraction,
+                c.axis(),
+                c.o.event_drag_interval,
+            )
+        };
+        if slot.resource_id.is_some() {
+            candidate.resource_id.clone_from(&slot.resource_id);
+        }
+        SchedulePlacement {
+            event: item,
+            candidate,
+            action: ScheduleAction::Drop,
+        }
+    }
+
+    fn drag_target(self, slot: ScheduleSlot, e: &DragEvent) -> DropTarget {
+        let c = self.cfg();
+        if !slot.all_day
+            && c.o.event_drag_interval.is_some()
+            && let Some(item) = self.drag.dragged.get_untracked()
+        {
+            let placement = self.drop_proposal(item, &slot, e);
+            let day = slot.start.date();
+            let (start, span) = get_day_position(&placement.candidate, day, c.axis());
+            DropTarget::Preview {
+                day,
+                resource: slot.resource_id,
+                start,
+                span,
+                invalid: self.accepted(&placement).is_err(),
             }
+        } else {
+            DropTarget::Slot(slot)
+        }
+    }
+
+    pub fn drag_preview(
+        self,
+        days: &[CalendarDate],
+        resource: Option<&str>,
+        part: &str,
+        class: String,
+    ) -> AnyView {
+        let c = self.cfg();
+        if c.locked() || !c.o.with_events_drag_and_drop || c.o.event_drag_interval.is_none() {
+            return ().into_any();
+        }
+        let days = days.to_vec();
+        let resource = resource.map(str::to_owned);
+        let part = part.to_owned();
+        (move || {
+            let DropTarget::Preview { day, resource: row, start, span, invalid } = self.target.get()? else {
+                return None;
+            };
+            if resource != row {
+                return None;
+            }
+            let index = days.iter().position(|&d| d == day)?;
+            let position = if c.resources {
+                let count = days.len() as f64;
+                let axis = get_time_axis_event_style((index as f64 * 100. + start) / count, span / count, false, 1.);
+                format!("position:absolute;inset-block:0;{axis}")
+            } else {
+                format!("position:absolute;inset-inline:0;top:{start}%;height:{span}%;")
+            };
+            Some(view! {<div class=class.clone() data-invalid=flag(invalid) style=c.css(&part,&position)></div>})
+        }).into_any()
+    }
+
+    fn drop(self, e: DragEvent, slot: ScheduleSlot) {
+        let c = self.cfg();
+        let cb = &c.o.callbacks;
+        e.prevent_default();
+        self.target.set(None);
+        if let Some(item) = self.drag.dragged.get_untracked() {
+            let placement = self.drop_proposal(item, &slot, &e);
             self.drag.dragged.set(None);
-            self.commit(SchedulePlacement {
-                event: item,
-                candidate,
-                action: ScheduleAction::Drop,
-            });
+            self.commit(placement);
         } else if let Some(data) = e.data_transfer() {
             let allowed = cb
                 .can_drop_external_event
@@ -454,7 +571,6 @@ impl Model {
         }
         let select = o.with_drag_slot_select;
         let drops = o.with_events_drag_and_drop || o.callbacks.on_external_event_drop.is_some();
-        let horizontal = c.resources;
         let slot = StoredValue::new(slot);
         let selected = move || {
             flag(self.range.with(|r| {
@@ -468,25 +584,27 @@ impl Model {
                 })
             }))
         };
-        let target = move || {
-            flag(
-                self.target
-                    .with(|v| v.as_ref().is_some_and(|t| slot.with_value(|s| s == t))),
-            )
-        };
+        let target =
+            move || {
+                flag(self.target.with(
+                    |v| matches!(v, Some(DropTarget::Slot(t)) if slot.with_value(|s| s == t)),
+                ))
+            };
         let over = move |e: DragEvent| {
             if !drops {
                 return;
             }
             e.prevent_default();
             if let Some(t) = e.data_transfer() {
-                t.set_drop_effect("move");
+                t.set_drop_effect(if self.drag.dragged.with_untracked(Option::is_some) {
+                    "move"
+                } else {
+                    "copy"
+                });
             }
-            if self
-                .target
-                .with_untracked(|v| v.as_ref() != Some(&slot.get_value()))
-            {
-                self.target.set(Some(slot.get_value()));
+            let target = self.drag_target(slot.get_value(), &e);
+            if self.target.with_untracked(|v| v.as_ref() != Some(&target)) {
+                self.target.set(Some(target));
             }
             if let Some(el) = e
                 .target()
@@ -522,7 +640,7 @@ impl Model {
             on(ev::dragover, over),
             on(ev::drop, move |e| {
                 if drops {
-                    self.drop(e, slot.get_value(), horizontal);
+                    self.drop(e, slot.get_value());
                 }
             }),
             on(ev::dragleave, move |_| {

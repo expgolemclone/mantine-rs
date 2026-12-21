@@ -172,19 +172,31 @@ pub fn position_month_events<'a>(
     days: &[CalendarDate],
     max_rows: usize,
 ) -> Vec<MonthEventSegment<'a>> {
+    pack_calendar_events(
+        events.into_iter().map(|e| (e, e.background)),
+        days,
+        max_rows,
+    )
+}
+
+pub(super) fn pack_calendar_events<'a>(
+    events: impl IntoIterator<Item = (&'a ScheduleEventData, bool)>,
+    days: &[CalendarDate],
+    max_rows: usize,
+) -> Vec<MonthEventSegment<'a>> {
     if days.is_empty() || max_rows == 0 {
         return Vec::new();
     }
     let mut result = Vec::new();
     let mut occupancy = vec![HashSet::new(); days.len()];
-    for event in events {
+    for (event, background) in events {
         let mut col = 0;
         while col < days.len() {
             if !event.on_date(days[col]) {
                 col += 1;
                 continue;
             }
-            let row = if event.background {
+            let row = if background {
                 Some(0)
             } else {
                 (0..max_rows).find(|n| !occupancy[col].contains(n))
@@ -197,9 +209,9 @@ pub fn position_month_events<'a>(
             while col < days.len()
                 && event.on_date(days[col])
                 && (col == first || days[col] - days[col - 1] == chrono::Duration::days(1))
-                && (event.background || !occupancy[col].contains(&row))
+                && (background || !occupancy[col].contains(&row))
             {
-                if !event.background {
+                if !background {
                     occupancy[col].insert(row);
                 }
                 col += 1;

@@ -1,4 +1,4 @@
-use super::events::*;
+use super::{controls::ResizeEdge, events::*};
 use crate::dates::*;
 use chrono::{Datelike, Duration, Timelike};
 
@@ -89,7 +89,11 @@ pub fn get_month_range(
 }
 pub fn clamp_interval_minutes(interval: u32) -> u32 {
     let n = interval.clamp(1, 1440);
-    if 60 % n == 0 || n % 60 == 0 { n } else { 60 }
+    if 60_u32.is_multiple_of(n) || n.is_multiple_of(60) {
+        n
+    } else {
+        60
+    }
 }
 pub fn clamp_slot_label_interval(label: u32, interval: u32) -> u32 {
     let interval = clamp_interval_minutes(interval);
@@ -126,7 +130,11 @@ pub fn get_day_time_intervals(
     let label = clamp_slot_label_interval(label, interval) * 60;
     let start = start.num_seconds_from_midnight();
     let end = end.num_seconds_from_midnight();
-    let origin = if start % label % step == 0 { 0 } else { start };
+    let origin = if (start % label).is_multiple_of(step) {
+        0
+    } else {
+        start
+    };
     (start..end)
         .step_by(step as usize)
         .map(|t| {
@@ -310,6 +318,62 @@ pub fn get_business_hours_mod(state: BusinessHoursState) -> [bool; 3] {
         state == BusinessHoursState::Outside,
         matches!(state, BusinessHoursState::Partial { .. }),
     ]
+}
+
+pub fn calculate_month_resize_dates(
+    event: &ScheduleEventData,
+    edge: ResizeEdge,
+    target: CalendarDate,
+) -> ScheduleEventData {
+    let mut next = event.clone();
+    match edge {
+        ResizeEdge::Start => {
+            next.start = target.min(event.end_day()).and_time(event.start.time());
+            if next.start >= event.end {
+                next.start -= Duration::days(1);
+            }
+        }
+        ResizeEdge::End => {
+            next.end = target.max(event.start.date()).and_time(event.end.time());
+            // An end at midnight belongs to the following day.
+            if event.end.time() == ClockTime::MIN || next.end <= event.start {
+                next.end += Duration::days(1);
+            }
+        }
+    }
+    next
+}
+
+pub fn calculate_resize_time(
+    event: &ScheduleEventData,
+    edge: ResizeEdge,
+    fraction: f64,
+    axis: ScheduleTimeAxis,
+    snap: Option<u32>,
+) -> ScheduleEventData {
+    let day = event.start.date();
+    let step = i64::from(clamp_interval_minutes(
+        snap.unwrap_or(axis.interval_minutes),
+    )) * 60;
+    let origin = day.and_time(ClockTime::MIN);
+    let start = (day.and_time(axis.start) - origin).num_seconds();
+    let end = (day.and_time(axis.end) - origin).num_minutes() * 60;
+    let seconds = start as f64 + fraction.clamp(0., 1.) * f64::from(axis.seconds());
+    let snapped = (seconds / step as f64).round() as i64 * step;
+    let mut next = event.clone();
+    match edge {
+        ResizeEdge::Start => {
+            let finish = (event.end - origin).num_seconds().min(end);
+            let latest = (finish - step).div_euclid(step) * step;
+            next.start = origin + Duration::seconds(snapped.min(latest).max(start));
+        }
+        ResizeEdge::End => {
+            let begin = (event.start - origin).num_seconds().max(start);
+            let earliest = (begin + 2 * step - 1).div_euclid(step) * step;
+            next.end = origin + Duration::seconds(snapped.max(earliest).min(end));
+        }
+    }
+    next
 }
 
 pub fn calculate_month_drop_date(

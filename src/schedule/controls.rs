@@ -79,6 +79,14 @@ impl DragContext {
     pub fn is_dragging(self) -> bool {
         self.dragged.with(Option::is_some)
     }
+    pub(super) fn resizing_edge(self, id: &str) -> Option<ResizeEdge> {
+        self.resizing.with(|state| {
+            state
+                .as_ref()
+                .filter(|(key, _)| key == id)
+                .map(|(_, edge)| *edge)
+        })
+    }
 }
 
 #[derive(Clone, Copy, Default)]
@@ -98,20 +106,33 @@ impl EventActions {
             event.title.clone().into_any()
         }
     }
-    fn handles(
+    fn resizing_edge(self, event: StoredValue<ScheduleEventData>) -> Option<ResizeEdge> {
+        let ctx = self.context?;
+        event.with_value(|e| ctx.resizing_edge(&e.id))
+    }
+
+    pub(super) fn handles(
         self,
         event: StoredValue<ScheduleEventData>,
         class: String,
         horizontal: bool,
-    ) -> [AnyView; 2] {
-        [ResizeEdge::Start,ResizeEdge::End].map(|edge|{
-            let side=match (horizontal,edge){
-                (false,ResizeEdge::Start)=>"top",(false,ResizeEdge::End)=>"bottom",
-                (true,ResizeEdge::Start)=>"start",(true,ResizeEdge::End)=>"end",
+        [start, end]: [bool; 2],
+    ) -> [Option<AnyView>; 2] {
+        [(ResizeEdge::Start, start), (ResizeEdge::End, end)].map(|(edge, visible)| {
+            if !visible {
+                return None;
+            }
+            let side = match (horizontal, edge) {
+                (false, ResizeEdge::Start) => "top",
+                (false, ResizeEdge::End) => "bottom",
+                (true, ResizeEdge::Start) => "start",
+                (true, ResizeEdge::End) => "end",
             };
-            view!{<div class=class.clone() data-edge=side data-active=move||flag(self.context.is_some_and(|ctx|ctx.resizing.with(|r|r.as_ref().is_some_and(|(id,e)|*e==edge&&event.with_value(|v|&v.id==id)))))
-                on:pointerdown=move|e|if let Some(f)=self.resize{f.run((event.get_value(),edge,e));}/>}
-                .into_any()
+            let active = move || flag(horizontal && self.resizing_edge(event) == Some(edge));
+            Some(view! {
+                <div class=class.clone() data-edge=side data-active=active
+                    on:pointerdown=move|e|if let Some(f)=self.resize{f.run((event.get_value(),edge,e));}/>
+            }.into_any())
         })
     }
 }
@@ -167,18 +188,18 @@ pub fn ScheduleEvent(
     let key = event.id.clone();
     let body = actions.content(&event);
     let event = StoredValue::new(event);
-    let (start, end) = if resize {
-        let [a, b] = actions.handles(
+    let [start, end] = if resize {
+        actions.handles(
             event,
             styles.classes(
                 "eventResizeHandle",
                 &class(css::EVENT_RESIZE_HANDLE, selector, "eventResizeHandle"),
             ),
             horizontal,
-        );
-        (Some(a), Some(b))
+            [true; 2],
+        )
     } else {
-        (None, None)
+        [None, None]
     };
     let dragging = move || {
         is_dragging.get()
@@ -189,15 +210,7 @@ pub fn ScheduleEvent(
                 })
             })
     };
-    let resizing = move || {
-        is_resizing.get()
-            || ctx.is_some_and(|c| {
-                c.resizing.with(|v| {
-                    v.as_ref()
-                        .is_some_and(|(id, _)| event.with_value(|x| x.id == *id))
-                })
-            })
-    };
+    let resizing = move || is_resizing.get() || actions.resizing_edge(event).is_some();
     let drag_start = move |e: web_sys::DragEvent| {
         if !draggable {
             e.prevent_default();
@@ -266,16 +279,10 @@ pub fn ScheduleBackgroundEvent(
             event,
             styles.classes("backgroundEventResizeHandle", ""),
             horizontal,
+            [true; 2],
         )
     });
-    let resizing = move || {
-        flag(ctx.is_some_and(|c| {
-            c.resizing.with(|r| {
-                r.as_ref()
-                    .is_some_and(|(id, _)| event.with_value(|e| &e.id == id))
-            })
-        }))
-    };
+    let resizing = move || flag(actions.resizing_edge(event).is_some());
     if interactive {
         view!{<button type="button" data-event-id=key title=title class=styles.classes("backgroundEvent",&button(""))
             style=style style:pointer-events=move||ctx.is_some_and(DragContext::is_dragging).then_some("none")
@@ -283,6 +290,14 @@ pub fn ScheduleBackgroundEvent(
             on:click=move|e|if let Some(f)=on_event_click{f.run((event.get_value(),e));}>{handles}{body}</button>}.into_any()
     } else {
         view!{<div class=styles.classes("backgroundEvent","") style=style data-resizable=flag(with_resize) data-resizing=resizing>{handles}{body}</div>}.into_any()
+    }
+}
+
+pub(super) fn time_bubble_width(label: &str) -> &'static str {
+    if label.contains(['m', 'M']) {
+        "64px"
+    } else {
+        "46px"
     }
 }
 
@@ -330,15 +345,7 @@ pub fn CurrentTimeIndicator(
             "--time-bubble-start-offset",
             &time_bubble_start_offset,
         );
-        set(
-            &mut vars,
-            "--time-bubble-width",
-            if label.to_lowercase().contains('m') {
-                "64px"
-            } else {
-                "46px"
-            },
-        );
+        set(&mut vars, "--time-bubble-width", time_bubble_width(&label));
         if !color.is_empty() {
             set(&mut vars, "--indicator-color", &crate::color(&color));
         }

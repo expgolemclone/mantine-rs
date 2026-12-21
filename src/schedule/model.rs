@@ -103,14 +103,14 @@ pub struct ScheduleOptions {
     pub with_week_number: bool,
     pub with_outside_days: Option<bool>,
     pub consistent_weeks: bool,
-    pub highlight_today: bool,
+    pub highlight_today: Option<bool>,
     pub radius: String,
     pub labels: ScheduleLabels,
     pub with_header: bool,
     pub with_agenda: bool,
     pub with_all_day_slots: bool,
     pub with_sub_hour_grid_lines: bool,
-    pub with_current_time_indicator: bool,
+    pub with_current_time_indicator: Option<bool>,
     pub force_current_time_indicator: bool,
     pub with_current_time_bubble: bool,
     pub slot_label_format: String,
@@ -120,7 +120,9 @@ pub struct ScheduleOptions {
     pub date_header_format: String,
     pub header_format: String,
     pub month_label_format: String,
-    pub time_axis: ScheduleTimeAxis,
+    pub start_time: ClockTime,
+    pub end_time: ClockTime,
+    pub slot_label_interval: u32,
     pub interval_minutes: Option<u32>,
     pub slot_height: String,
     pub all_day_slot_height: String,
@@ -166,14 +168,14 @@ impl Default for ScheduleOptions {
             with_week_number: true,
             with_outside_days: None,
             consistent_weeks: true,
-            highlight_today: true,
+            highlight_today: None,
             radius: String::new(),
             labels: ScheduleLabels::new(),
             with_header: true,
             with_agenda: false,
             with_all_day_slots: true,
             with_sub_hour_grid_lines: true,
-            with_current_time_indicator: true,
+            with_current_time_indicator: None,
             force_current_time_indicator: false,
             with_current_time_bubble: true,
             slot_label_format: "HH:mm".into(),
@@ -183,7 +185,9 @@ impl Default for ScheduleOptions {
             date_header_format: "dddd, MMMM D".into(),
             header_format: "MMMM D, YYYY".into(),
             month_label_format: "MMMM".into(),
-            time_axis: Default::default(),
+            start_time: ClockTime::MIN,
+            end_time: end_of_day(),
+            slot_label_interval: 60,
             interval_minutes: None,
             slot_height: String::new(),
             all_day_slot_height: String::new(),
@@ -252,17 +256,40 @@ impl Config {
         format_date(d, f, &self.o.locale)
     }
     pub fn axis(&self) -> ScheduleTimeAxis {
-        let mut a = self.o.time_axis;
-        if let Some(n) = self.o.interval_minutes {
-            a.interval_minutes = n;
-        } else if self.view == ScheduleViewLevel::Day
-            && !self.resources
-            && a == ScheduleTimeAxis::default()
-        {
-            a.interval_minutes = 15;
+        let day = self.view == ScheduleViewLevel::Day && !self.resources;
+        ScheduleTimeAxis {
+            start: self.o.start_time,
+            end: self.o.end_time,
+            interval_minutes: clamp_interval_minutes(self.o.interval_minutes.unwrap_or(if day {
+                15
+            } else {
+                60
+            })),
+            label_interval: self.o.slot_label_interval,
         }
-        a.interval_minutes = clamp_interval_minutes(a.interval_minutes);
-        a
+    }
+    pub fn highlight_today(&self) -> bool {
+        self.o
+            .highlight_today
+            .unwrap_or(self.resources || self.view != ScheduleViewLevel::Week)
+    }
+    pub fn indicator_index(&self, days: &[CalendarDate], today: CalendarDate) -> Option<usize> {
+        if self.o.with_current_time_indicator == Some(false) {
+            return None;
+        }
+        let force = self.o.force_current_time_indicator;
+        days.iter().position(|&day| {
+            day == today
+                || match self.view {
+                    ScheduleViewLevel::Day => {
+                        force || self.o.with_current_time_indicator == Some(true)
+                    }
+                    ScheduleViewLevel::Week => {
+                        force && !self.resources && day_of_week(day) == day_of_week(today)
+                    }
+                    _ => false,
+                }
+        })
     }
     pub fn now(&self) -> CalendarDateTime {
         self.o
@@ -297,7 +324,9 @@ pub(super) struct Model {
     pub agenda: RwSignal<bool>,
     pub drag: DragContext,
     pub range: RwSignal<Option<(ScheduleSlot, ScheduleSlot)>>,
-    pub target: RwSignal<Option<ScheduleSlot>>,
+    pub target: RwSignal<Option<super::interaction::DropTarget>>,
+    pub resize_preview: RwSignal<Option<super::interaction::ResizePreview>>,
+    pub resize_listeners: StoredValue<Vec<gloo_events::EventListener>, LocalStorage>,
     pub events: Signal<Vec<ScheduleEventData>>,
     pub resources: Signal<Vec<ScheduleResourceData>>,
     pub suppress_click: StoredValue<bool>,
@@ -354,7 +383,7 @@ impl Model {
         let radius = o.radius.clone();
         let navigate = move |n| {
             self.change_date(if n == 0 {
-                today()
+                self.cfg().now().date()
             } else {
                 value.shift(self.date.get_untracked(), n)
             })
@@ -380,9 +409,17 @@ impl Model {
                     start.year()
                 )
             };
-            let style = styles
-                .clone()
-                .style("headerControl", format!("min-width:{}", rem(140.)));
+            let style = styles.clone().style(
+                "headerControl",
+                format!(
+                    "min-width:{}",
+                    rem(if c.resources && value == Week {
+                        180.
+                    } else {
+                        140.
+                    })
+                ),
+            );
             view!{<ScheduleHeaderControl selector styles=style radius=radius.clone() interactive=false>{text}</ScheduleHeaderControl>}.into_any()
         };
         let mut views = o.views.clone();
@@ -410,7 +447,7 @@ impl Model {
                 };
                 Some(
                     view! {<ScheduleHeaderControl selector radius=radius.clone() active=self.agenda styles=style
-                    attr:data-type="agenda" attr:aria-label=title on:click=move|_|self.agenda.update(|v|*v=!*v)>{label.clone()}</ScheduleHeaderControl>},
+                    attr:data-type="agenda" attr:aria-label=title on:click=move|_|self.agenda.update(|v| *v = !*v)>{label.clone()}</ScheduleHeaderControl>},
                 )
             } else {
                 None
@@ -517,6 +554,7 @@ impl ScheduleRoot {
                 let config=Config{o:o.clone(),styles:styles.clone().resolve(selector),selector,first,weekend:weekend.clone(),resources,composite,view:level};
                 let model=Model{config:StoredValue::new(Arc::new(config)),date,selected,view,agenda:RwSignal::new(false),
                     events,resources:source,range:RwSignal::new(None),target:RwSignal::new(None),drag:DragContext::default(),
+                    resize_preview:RwSignal::new(None),resize_listeners:StoredValue::new_local(Vec::new()),
                     suppress_click:StoredValue::new(false)};
                 model.bind_interaction();
                 view!{<Provider value=model.drag>{{
