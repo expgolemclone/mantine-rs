@@ -421,20 +421,27 @@ impl Styles {
         }
         result
     }
+    pub(crate) fn inherit(mut self, defaults: &Self) -> Self {
+        for (key, value) in &defaults.class_names {
+            let extra = self.class_names.entry(key.clone()).or_default();
+            *extra = join(&[value, extra]);
+        }
+        self.inherit_styles(defaults);
+        self
+    }
+    fn inherit_styles(&mut self, defaults: &Self) {
+        for (key, value) in &defaults.styles {
+            let extra = self.styles.entry(key.clone()).or_default();
+            *extra = format!("{value};{extra}");
+        }
+        self.unstyled |= defaults.unstyled;
+    }
     pub fn resolve(mut self, name: &str) -> Self {
         self.unstyled |= use_context::<Headless>().is_some();
-        if let Some(defaults) = use_theme().components.get(name) {
-            for (key, value) in &defaults.class_names {
-                let extra = self.class_names.entry(key.clone()).or_default();
-                *extra = join(&[value, extra]);
-            }
-            for (key, value) in &defaults.styles {
-                let extra = self.styles.entry(key.clone()).or_default();
-                *extra = format!("{value};{extra}");
-            }
-            self.unstyled |= defaults.unstyled;
+        match use_theme().components.get(name) {
+            Some(defaults) => self.inherit(defaults),
+            None => self,
         }
-        self
     }
 }
 
@@ -554,11 +561,15 @@ pub fn MantineThemeProvider(
                 .entry(name.clone())
                 .or_insert_with(|| value.clone());
         }
-        for (name, value) in &parent.components {
-            theme
-                .components
-                .entry(name.clone())
-                .or_insert_with(|| value.clone());
+        for (name, defaults) in &parent.components {
+            let component = theme.components.entry(name.clone()).or_default();
+            component.inherit_styles(defaults);
+            for (part, class) in &defaults.class_names {
+                component
+                    .class_names
+                    .entry(part.clone())
+                    .or_insert_with(|| class.clone());
+            }
         }
     }
     view! {<Provider value=Arc::new(theme)>{children()}</Provider>}
