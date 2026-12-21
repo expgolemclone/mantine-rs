@@ -10,6 +10,11 @@ function measure(elem) {
   const box = elem.getBoundingClientRect();
   const css = getComputedStyle(elem);
   const values = Object.fromEntries(fields.map(field => [field, css[field]]));
+  if (elem.matches('.mantine-RingProgress-curve, .mantine-SemiCircleProgress-svg circle')) {
+    for (const field of ['stroke', 'strokeWidth', 'strokeLinecap', 'strokeDasharray', 'strokeDashoffset', 'strokeOpacity'])
+      values[field] = css[field];
+  }
+  if (elem.matches('.mantine-RingProgress-svg, .mantine-SemiCircleProgress-svg')) values.transform = css.transform;
   return { tag: elem.tagName, width: box.width, height: box.height, ...values };
 }
 

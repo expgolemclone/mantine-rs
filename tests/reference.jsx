@@ -44,13 +44,19 @@ export function reference(element, scheme) {
       <div><M.TextInput label="Field" required description="Help" error="Error"/></div>
       <div><M.Textarea rows={3} label="Bio"/></div>
       <div><M.PasswordInput label="Secret" radius="xl"/></div>
-      <div><M.NativeSelect label="Pick" data={['One','Two']}/></div>
+      <div><M.NativeSelect label="Pick" data={['One','Two']} error="Invalid" styles={{wrapper:{width:188},input:{fontWeight:600}}}/></div>
       <div><M.Tree data={data} selectOnClick levelOffset="md" aria-label="Tree"/></div>
       <div><M.Progress value={42} size="sm"/></div>
       <div><M.Loader type="dots"/></div>
       <div><M.Paper withBorder p="md" radius="md">Card</M.Paper></div>
+      <div><M.Progress.Root size="xl" autoContrast styles={{section:{borderRadius:4},label:{fontSize:12}}}>
+        <M.Progress.Section value={56} color="yellow"><M.Progress.Label>56%</M.Progress.Label></M.Progress.Section>
+      </M.Progress.Root></div>
       <div><M.RingProgress sections={[{ value: 30, color:'blue' }]}/></div>
+      <div><M.RingProgress size={150} thickness={6} roundCaps startAngle={135}
+        sections={[{value:15,color:'blue'}, {value:25,color:'red'}, {value:40,color:'green'}]}/></div>
       <div><M.SemiCircleProgress value={40}/></div>
+      <div><M.SemiCircleProgress value={0} label="0%" orientation="down" fillDirection="right-to-left"/></div>
       <div><M.Burger opened aria-label="Menu"/></div>
       <div><M.Anchor href="#">Link</M.Anchor></div>
       <div><M.Text size="sm" inline>Text</M.Text></div>
@@ -87,6 +93,7 @@ export function reference(element, scheme) {
       <div><M.SimpleGrid cols={2}><div>1</div><div>2</div></M.SimpleGrid></div>
       <div><M.Grid><M.GridCol span={4}>1</M.GridCol><M.GridCol span={8}>2</M.GridCol></M.Grid></div>
       <div><M.Checkbox label="React" description="Info" defaultChecked/></div>
+      <div><M.Checkbox label="Select all" indeterminate size="lg" description="Some selected" error="Select every item" styles={{label:{fontWeight:700}}}/></div>
       <div><M.Radio label="Radio" color="red" size="md" defaultChecked/></div>
       <div><M.Switch label="Switch" onLabel="1" offLabel="0" size="md" defaultChecked/></div>
       <div><M.Chip defaultChecked>Chip</M.Chip></div>
@@ -109,7 +116,7 @@ export function reference(element, scheme) {
       <div><M.AngleSlider defaultValue={45}/></div>
       <div><M.CompareSlider before="Left" after="Right"/></div>
       <div><M.Rating defaultValue={1} count={3}/></div>
-      <div><M.Select data={['A','B']} defaultValue="B" label="Pick one"/></div>
+      <div><M.Select data={['A','B']} defaultValue="B" label="Pick one" styles={{input:{borderRadius:15}}}/></div>
       <div><M.MultiSelect data={['A','B']} defaultValue={['B']}/></div>
       <div><M.Autocomplete data={['A','B']} placeholder="Type here"/></div>
       <div><M.TagsInput label="Tags"/></div>
@@ -132,7 +139,7 @@ export function reference(element, scheme) {
       <div><M.OverflowList data={["One","Two","Three"]} maxVisibleItems={2} renderItem={v=><span>{v}</span>} renderOverflow={v=><button>{v.length}</button>}/></div>
       <div><M.Splitter><M.Splitter.Pane defaultSize={40} min={20}>Left</M.Splitter.Pane><M.Splitter.Pane defaultSize={60}>Right</M.Splitter.Pane></M.Splitter></div>
       <div><M.FloatingWindow withinPortal={false} dimensions={{initialWidth:200,initialHeight:80}} withBorder>Window<M.FloatingWindow.ResizeHandle/></M.FloatingWindow></div>
-      <div><M.TreeSelect data={folders} label="Folder" defaultValue="leaf"/></div>
+      <div><M.TreeSelect data={folders} label="Folder" defaultValue="leaf" error="Choose another" styles={{input:{fontWeight:700}}}/></div>
       <div><M.Cascader data={folders} label="Destination"/></div>
       <div><M.Mentions label="Chat" defaultValue="Hello @[Ada](1)" name="chat"><M.Mention trigger="@" data={[{id:"1",display:"Ada"},{id:"2",display:"Alice"}]}/></M.Mentions></div>
       <div><M.Mentions singleLine placeholder="Write here"/></div>
@@ -221,7 +228,7 @@ export function reference(element, scheme) {
       </M.Button.Group></div>
       <div><M.List icon="+" withPadding><M.List.Item><M.Text c="blue" fz="sm">Details</M.Text></M.List.Item></M.List></div>
       <div><M.MantineThemeProvider theme={{autoContrast:true, components:{Center:{styles:{root:{padding:7}}}}}}>
-        <M.MantineThemeProvider theme={{}}><M.Center><M.Button color="yellow">Yes</M.Button></M.Center></M.MantineThemeProvider>
+        <M.MantineThemeProvider theme={{components:{Center:{styles:{root:{border:'2px solid red'}}}}}}><M.Center><M.Button color="yellow">Yes</M.Button></M.Center></M.MantineThemeProvider>
       </M.MantineThemeProvider></div>
     </M.MantineProvider>
   ));

@@ -71,6 +71,14 @@ fn Examples() -> impl IntoView {
     let progress = create_nprogress();
     let guided = RwSignal::new(false);
     let dialogs = use_modals_stack();
+    let nested_theme = Theme {
+        components: [(
+            "Center".into(),
+            Styles::default().style("root", "border:2px solid red"),
+        )]
+        .into(),
+        ..Default::default()
+    };
     let folders = || {
         vec![TreeNode::new("branch", "Animals").branch(vec![
             TreeNode::new("leaf", "Lynx"),
@@ -90,13 +98,19 @@ fn Examples() -> impl IntoView {
                 <div><TextInput label="Field" required=true description="Help" error="Error"/></div>
                 <div><Textarea rows=3 label="Bio"/></div>
                 <div><PasswordInput label="Secret" radius="xl"/></div>
-                <div><NativeSelect label="Pick" data=choices(["One","Two"])/></div>
+                <div><NativeSelect label="Pick" data=choices(["One","Two"]) error=String::from("Invalid") styles=Styles::default().style("wrapper","width:188px").style("input","font-weight:600")/></div>
                 <div><Tree data controller=TreeController::new() select_on_click=true level_offset="md" attr:aria-label="Tree"/></div>
                 <div><Progress value=42.0 size="sm"/></div>
                 <div><Loader kind="dots"/></div>
                 <div><Paper with_border=true padding="md" radius="md">"Card"</Paper></div>
+                <div><ProgressRoot size="xl" auto_contrast=true styles=Styles::default().style("section","border-radius:4px").style("label","font-size:12px")>
+                    <ProgressSection value=56.0 color="yellow"><ProgressLabel>"56%"</ProgressLabel></ProgressSection>
+                </ProgressRoot></div>
                 <div><RingProgress sections=vec![RingSection::new(30.,"blue")]/></div>
+                <div><RingProgress size=150.0 thickness=6.0 round_caps=true start_angle=135.0
+                    sections=vec![RingSection::new(15.,"blue"),RingSection::new(25.,"red"),RingSection::new(40.,"green")]/></div>
                 <div><SemiCircleProgress value=40.0/></div>
+                <div><SemiCircleProgress value=0.0 down=true clockwise=true>"0%"</SemiCircleProgress></div>
                 <div><Burger opened=true attr:aria-label="Menu"/></div>
                 <div><Anchor href="#">"Link"</Anchor></div>
                 <div><Text size="sm" inline=true>"Text"</Text></div>
@@ -133,6 +147,7 @@ fn Examples() -> impl IntoView {
                 <div><SimpleGrid cols=2><div>"1"</div><div>"2"</div></SimpleGrid></div>
                 <div><Grid><GridCol span=4>"1"</GridCol><GridCol span=8>"2"</GridCol></Grid></div>
                 <div><Checkbox label="React" description="Info" default_checked=true/></div>
+                <div><Checkbox label="Select all" indeterminate=true size="lg" description="Some selected" error=String::from("Select every item") styles=Styles::default().style("label","font-weight:700")/></div>
                 <div><Radio label="Radio" color="red" size="md" default_checked=true/></div>
                 <div><Switch label="Switch" on_label="1" off_label="0" size="md" default_checked=true/></div>
                 <div><Chip default_checked=true>"Chip"</Chip></div>
@@ -156,7 +171,7 @@ fn Examples() -> impl IntoView {
                 <div><AngleSlider default_value=45.0/></div>
                 <div><CompareSlider before=||"Left" after=||"Right"/></div>
                 <div><Rating default_value=1.0 count=3/></div>
-                <div><Select data=choices(["A","B"]) default_value="B" label="Pick one"/></div>
+                <div><Select data=choices(["A","B"]) default_value="B" label="Pick one" styles=Styles::default().style("input","border-radius:15px")/></div>
                 <div><MultiSelect data=choices(["A","B"]) default_value=vec!["B".to_string()]/></div>
                 <div><Autocomplete data=choices(["A","B"]) placeholder="Type here"/></div>
                 <div><TagsInput label="Tags"/></div>
@@ -179,7 +194,7 @@ fn Examples() -> impl IntoView {
                 <div><OverflowList data=vec!["One","Two","Three"] max_visible_items=2 render_item=Callback::new(|(value,_):(&'static str,usize)|view!{<span>{value}</span>}.into_any()) render_overflow=Callback::new(|values:Vec<&'static str>|view!{<button>{values.len()}</button>}.into_any())/></div>
                 <div><Splitter><SplitterPane slot default_size=40.0 min=20.0>"Left"</SplitterPane><SplitterPane slot default_size=60.0>"Right"</SplitterPane></Splitter></div>
                 <div><FloatingWindow within_portal=false dimensions=WindowDimensions{initial_width:Some(200.),initial_height:Some(80.),..Default::default()} with_border=true>"Window"<FloatingWindowResizeHandle/></FloatingWindow></div>
-                <div><TreeSelect data=folders() label="Folder" default_value="leaf"/></div>
+                <div><TreeSelect data=folders() label="Folder" default_value="leaf" error=String::from("Choose another") styles=Styles::default().style("input","font-weight:700")/></div>
                 <div><Cascader data=folders() label="Destination"/></div>
                 <div><Mentions label="Chat" default_value="Hello @[Ada](1)" name="chat"><Mention slot data=choices([Choice::new("1","Ada"),Choice::new("2","Alice")])/></Mentions></div>
                 <div><Mentions single_line=true placeholder="Write here"/></div>
@@ -281,7 +296,7 @@ fn Examples() -> impl IntoView {
                 </ButtonGroup></div>
                 <div><List icon=||"+" with_padding=true><ListItem><Text color="blue" font_size="sm">"Details"</Text></ListItem></List></div>
                 <div><MantineThemeProvider theme>
-                    <MantineThemeProvider theme=Theme::default()><Center><Button color="yellow">"Yes"</Button></Center></MantineThemeProvider>
+                    <MantineThemeProvider theme=nested_theme><Center><Button color="yellow">"Yes"</Button></Center></MantineThemeProvider>
                 </MantineThemeProvider></div>
             </main>
             <aside id="actions">
