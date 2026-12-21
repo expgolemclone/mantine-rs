@@ -5,7 +5,7 @@ use mantine::*;
 pub fn ForgotPasswordInput() -> impl IntoView {
     view! {
         <Group justify="space-between" styles=Styles::default().style("root", "margin-bottom:5px")>
-            <label for="your-password">
+            <label for="your-password" style="display:flex">
                 <Text span=true size="sm" weight="500">
                     "Your password"
                 </Text>
@@ -13,7 +13,7 @@ pub fn ForgotPasswordInput() -> impl IntoView {
             <Anchor
                 href="#"
                 weight="500"
-                size="xs"
+                font_size="xs"
                 styles=Styles::default().style("root", "padding-top:2px")
                 on:click=move |event| event.prevent_default()
             >

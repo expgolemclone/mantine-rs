@@ -19,13 +19,13 @@ pub fn UserInfoAction() -> impl IntoView {
                 alt="Jane Fingerlicker"
             />
             <Text
-                size="lg"
+                font_size="lg"
                 weight="500"
                 styles=Styles::default().style("root", "margin-top:var(--mantine-spacing-md)")
             >
                 "Jane Fingerlicker"
             </Text>
-            <Text color="dimmed" size="sm">
+            <Text color="dimmed" font_size="sm">
                 "jfingerlicker@me.io • Art director"
             </Text>
             <Button

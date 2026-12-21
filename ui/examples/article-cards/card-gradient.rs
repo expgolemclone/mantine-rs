@@ -12,12 +12,13 @@ pub fn CardGradient() -> impl IntoView {
             styles=Styles::default().class("root", "card-gradient-card")
         >
             <ThemeIcon
+                variant="gradient"
                 size="xl"
                 radius="md"
                 styles=Styles::default()
                     .style(
                         "root",
-                        "background-image:linear-gradient(0deg,var(--mantine-color-pink-6),var(--mantine-color-orange-6))",
+                        "background-image:linear-gradient(0deg,var(--mantine-color-pink-filled),var(--mantine-color-orange-filled))",
                     )
             >
                 <Icon

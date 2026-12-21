@@ -1,3 +1,4 @@
+use crate::logo::MantineLogo;
 use icondata_tb as tb;
 use leptos::prelude::*;
 use leptos_icons::Icon;
@@ -8,22 +9,22 @@ pub fn TaskCard() -> impl IntoView {
     view! {
         <Card with_border=true padding="lg" radius="md">
             <Group justify="space-between">
-                <img src="assets/mantine.svg" width="32" height="32" alt="Mantine" />
+                <MantineLogo mark=true style="height:32px;width:32px" />
                 <Badge>"12 days left"</Badge>
             </Group>
             <Text
-                size="lg"
+                font_size="lg"
                 weight="500"
                 styles=Styles::default().style("root", "margin-top:var(--mantine-spacing-md)")
             >
                 "5.3 minor release (September 2022)"
             </Text>
-            <Text size="sm" color="dimmed" styles=Styles::default().style("root", "margin-top:5px")>
+            <Text font_size="sm" color="dimmed" styles=Styles::default().style("root", "margin-top:5px")>
                 "Form context management, Switch, Grid and Indicator components improvements, new hook and 10+ other changes"
             </Text>
             <Text
                 color="dimmed"
-                size="sm"
+                font_size="sm"
                 styles=Styles::default().style("root", "margin-top:var(--mantine-spacing-md)")
             >
                 "Tasks completed: "

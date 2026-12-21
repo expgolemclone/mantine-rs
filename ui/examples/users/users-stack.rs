@@ -55,24 +55,24 @@ pub fn UsersStack() -> impl IntoView {
                                         <Group gap="sm">
                                             <Avatar size="40" src=avatar radius="40" alt="" />
                                             <div>
-                                                <Text size="sm" weight="500">
+                                                <Text font_size="sm" weight="500">
                                                     {name}
                                                 </Text>
-                                                <Text color="dimmed" size="xs">
+                                                <Text color="dimmed" font_size="xs">
                                                     {job}
                                                 </Text>
                                             </div>
                                         </Group>
                                     </TableTd>
                                     <TableTd>
-                                        <Text size="sm">{email}</Text>
-                                        <Text size="xs" color="dimmed">
+                                        <Text font_size="sm">{email}</Text>
+                                        <Text font_size="xs" color="dimmed">
                                             "Email"
                                         </Text>
                                     </TableTd>
                                     <TableTd>
-                                        <Text size="sm">{format!("${:.1} / hr", rate as f64)}</Text>
-                                        <Text size="xs" color="dimmed">
+                                        <Text font_size="sm">{format!("${:.1} / hr", rate as f64)}</Text>
+                                        <Text font_size="xs" color="dimmed">
                                             "Rate"
                                         </Text>
                                     </TableTd>

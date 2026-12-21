@@ -25,11 +25,11 @@ pub fn ArticleCard() -> impl IntoView {
                     />
                 </a>
             </CardSection>
-            <Badge styles=Styles::default()
+            <Badge variant="gradient" styles=Styles::default()
                 .class("root", "article-card-rating")
                 .style(
                     "root",
-                    "background:linear-gradient(145deg,var(--mantine-color-indigo-6),var(--mantine-color-violet-6))",
+                    "background:linear-gradient(145deg,var(--mantine-color-indigo-filled),var(--mantine-color-violet-filled))",
                 )>"Outstanding"</Badge>
             <Anchor
                 href="https://mantine.dev"
@@ -39,7 +39,7 @@ pub fn ArticleCard() -> impl IntoView {
             >
                 {title}
             </Anchor>
-            <Text size="sm" line_clamp=4 styles=Styles::default().style("root", "opacity:.9")>
+            <Text font_size="sm" line_clamp=4 styles=Styles::default().style("root", "opacity:.9")>
                 "Resident Evil Village is a direct sequel to 2017’s Resident Evil 7, but takes a very different direction to its predecessor, namely the fact that this time round instead of fighting against various mutated zombies, you’re now dealing with more occult enemies like werewolves and vampires."
             </Text>
             <Group
@@ -48,7 +48,7 @@ pub fn ArticleCard() -> impl IntoView {
             >
                 <Group gap="xs">
                     <Avatar src="assets/avatar-1.png" size="24" alt="Bill Wormeater" />
-                    <Text size="sm">"Bill Wormeater"</Text>
+                    <Text font_size="sm">"Bill Wormeater"</Text>
                 </Group>
                 <Flex gap="8">
                     <ActionIcon

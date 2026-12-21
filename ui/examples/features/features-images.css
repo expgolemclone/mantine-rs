@@ -42,5 +42,5 @@
   padding-top: 0;
   border-radius: var(--mantine-radius-sm);
   display: inline-block;
-  color: light-dark(inherit, var(--mantine-color-white));
+  color: var(--mantine-color-bright);
 }

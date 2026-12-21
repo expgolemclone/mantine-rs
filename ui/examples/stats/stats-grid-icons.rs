@@ -36,14 +36,14 @@ pub fn StatsGridIcons() -> impl IntoView {
                                         <Text
                                             color="dimmed"
                                             weight="700"
-                                            size="xs"
+                                            font_size="xs"
                                             styles=Styles::default()
                                                 .class("root", "stats-grid-icons-label")
                                                 .style("root", "text-transform:uppercase")
                                         >
                                             {title}
                                         </Text>
-                                        <Text weight="700" size="xl">
+                                        <Text weight="700" font_size="xl">
                                             {value}
                                         </Text>
                                     </div>
@@ -58,7 +58,7 @@ pub fn StatsGridIcons() -> impl IntoView {
                                 </Group>
                                 <Text
                                     color="dimmed"
-                                    size="sm"
+                                    font_size="sm"
                                     styles=Styles::default()
                                         .style("root", "margin-top:var(--mantine-spacing-md)")
                                 >

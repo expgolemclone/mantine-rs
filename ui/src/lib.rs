@@ -3,6 +3,7 @@
 use leptos::prelude::*;
 use wasm_bindgen::prelude::*;
 
+mod logo;
 mod sortable;
 include!(concat!(env!("OUT_DIR"), "/examples.rs"));
 

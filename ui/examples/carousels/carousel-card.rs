@@ -46,7 +46,7 @@ pub fn CarouselCard() -> impl IntoView {
                 justify="space-between"
                 styles=Styles::default().style("root", "margin-top:var(--mantine-spacing-lg)")
             >
-                <Text weight="500" size="lg">
+                <Text weight="500" font_size="lg">
                     "Forde, Norway"
                 </Text>
                 <Group gap="5">
@@ -56,13 +56,13 @@ pub fn CarouselCard() -> impl IntoView {
                         height="16"
                         style="stroke-width:1.5;color:var(--mantine-color-yellow-6)"
                     />
-                    <Text size="sm" weight="600">
+                    <Text font_size="sm" weight="600">
                         "4.78"
                     </Text>
                 </Group>
             </Group>
             <Text
-                size="sm"
+                font_size="sm"
                 color="dimmed"
                 styles=Styles::default().style("root", "margin-top:var(--mantine-spacing-sm)")
             >
@@ -74,14 +74,14 @@ pub fn CarouselCard() -> impl IntoView {
             >
                 <div>
                     <Text
-                        size="xl"
+                        font_size="xl"
                         span=true
                         weight="500"
                         styles=Styles::default().class("root", "carousel-card-price")
                     >
                         "397$"
                     </Text>
-                    <Text span=true size="sm" color="dimmed">
+                    <Text span=true font_size="sm" color="dimmed">
                         " / night"
                     </Text>
                 </div>

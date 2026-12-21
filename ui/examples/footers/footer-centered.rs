@@ -1,3 +1,4 @@
+use crate::logo::MantineLogo;
 use icondata_tb as tb;
 use leptos::prelude::*;
 use leptos_icons::Icon;
@@ -8,10 +9,7 @@ pub fn FooterCentered() -> impl IntoView {
     view! {
         <footer class="footer-centered-footer">
             <div class="footer-centered-inner">
-                <span style="display:inline-flex;align-items:center;gap:7px;font-size:21px;font-weight:650;letter-spacing:-0.7px">
-                    <img alt="" width="28" height="28" src="assets/mantine.svg" />
-                    "Mantine"
-                </span>
+                <MantineLogo />
                 <Group styles=Styles::default()
                     .class(
                         "root",
@@ -25,6 +23,7 @@ pub fn FooterCentered() -> impl IntoView {
                                     href="#"
                                     color="dimmed"
                                     size="sm"
+                                    styles=Styles::default().style("root", "line-height:1")
                                     on:click=move |ev| ev.prevent_default()
                                 >
                                     {label}

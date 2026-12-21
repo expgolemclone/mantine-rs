@@ -58,6 +58,7 @@ impl Sources {
         let mut modules = String::new();
         let mut project_css = css.clone();
         for (name, path, source, style) in [
+            ("logo", "src/logo.rs", include_str!("logo.rs"), ""),
             (
                 "sortable",
                 "src/sortable.rs",
@@ -141,14 +142,17 @@ leptos = {{ version = "0.8", features = ["csr"] }}
         manifest.push_str("\n[build-dependencies]\nmantine-styles = \"0.1.0\"\n");
         let main = format!(
             r#"use leptos::prelude::*;
-use mantine::{{ColorScheme, MantineProvider}};
+use mantine::{{ColorScheme, MantineProvider, Theme}};
 
 mod example;
 {modules}
 fn main() {{
     leptos::mount::mount_to_body(|| view! {{
         <style>{{include_str!(concat!(env!("OUT_DIR"), "/mantine.css"))}}</style>
-        <MantineProvider color_scheme=ColorScheme::Auto>
+        <MantineProvider color_scheme=ColorScheme::Auto theme=Theme {{
+            default_radius: "sm".into(),
+            ..Default::default()
+        }}>
             <example::{} />
         </MantineProvider>
     }});

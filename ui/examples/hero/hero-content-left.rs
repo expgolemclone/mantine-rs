@@ -30,12 +30,8 @@ pub fn HeroContentLeft() -> impl IntoView {
                 <Button
                     size="xl"
                     radius="xl"
-                    styles=Styles::default()
-                        .class("root", "hero-content-left-control")
-                        .style(
-                            "root",
-                            "background-image:linear-gradient(45deg,var(--mantine-color-blue-6),var(--mantine-color-cyan-6))",
-                        )
+                    variant="gradient"
+                    styles=Styles::default().class("root", "hero-content-left-control")
                 >
                     "Get started"
                 </Button>

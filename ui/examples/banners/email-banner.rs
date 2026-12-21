@@ -10,12 +10,12 @@ pub fn EmailBanner() -> impl IntoView {
                     .class("root", "email-banner-title")>"Wait a minute..."</Title>
                 <Text
                     weight="500"
-                    size="lg"
+                    font_size="lg"
                     styles=Styles::default().style("root", "margin-bottom:5px")
                 >
                     "Subscribe to our newsletter!"
                 </Text>
-                <Text size="sm" color="dimmed">
+                <Text font_size="sm" color="dimmed">
                     "You will never miss important product updates, latest news and community QA sessions. Our newsletter is once a week, every Sunday."
                 </Text>
                 <div class="email-banner-controls">

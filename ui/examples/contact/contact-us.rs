@@ -116,7 +116,6 @@ pub fn ContactUs() -> impl IntoView {
                         required=true
                         label="Your message"
                         placeholder="I want to order your goods"
-                        rows=4
                         radius="md"
                         styles=Styles::default()
                             .class("input", "contact-us-input")

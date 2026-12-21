@@ -29,7 +29,7 @@ pub fn UserCardImage() -> impl IntoView {
                 alt="Bill Headbanger"
             />
             <Text
-                size="lg"
+                font_size="lg"
                 weight="500"
                 styles=Styles::default()
                     .style("root", "text-align:center;margin-top:var(--mantine-spacing-sm)")
@@ -37,7 +37,7 @@ pub fn UserCardImage() -> impl IntoView {
                 "Bill Headbanger"
             </Text>
             <Text
-                size="sm"
+                font_size="sm"
                 color="dimmed"
                 styles=Styles::default().style("root", "text-align:center")
             >
@@ -53,11 +53,11 @@ pub fn UserCardImage() -> impl IntoView {
                     .map(|(value, label)| {
                         view! {
                             <div style="text-align:center">
-                                <Text size="lg" weight="500">
+                                <Text font_size="lg" weight="500">
                                     {value}
                                 </Text>
                                 <Text
-                                    size="sm"
+                                    font_size="sm"
                                     color="dimmed"
                                     styles=Styles::default().style("root", "line-height:1")
                                 >

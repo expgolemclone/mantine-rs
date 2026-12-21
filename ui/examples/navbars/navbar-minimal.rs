@@ -1,3 +1,4 @@
+use crate::logo::MantineLogo;
 use icondata_tb as tb;
 use leptos::prelude::*;
 use leptos_icons::Icon;
@@ -18,7 +19,7 @@ pub fn NavbarMinimal() -> impl IntoView {
     view! {
         <nav class="navbar-minimal-navbar">
             <Center>
-                <img width="30" height="30" src="assets/mantine.svg" alt="Mantine" />
+                <MantineLogo mark=true style="height:30px;width:30px" />
             </Center>
             <div class="navbar-minimal-navbar-main">
                 <Stack justify="center" gap="0">

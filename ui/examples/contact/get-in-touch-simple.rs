@@ -71,12 +71,12 @@ pub fn GetInTouchSimple() -> impl IntoView {
                 label="Message"
                 placeholder="Your message"
                 rows=5
+                max_rows=10
                 autosize=true
                 name="message"
                 variant="filled"
                 styles=Styles::default()
                     .style("root", "margin-top:var(--mantine-spacing-md)")
-                    .style("input", "max-height:16em;overflow:auto")
             />
             <Flex
                 justify="center"

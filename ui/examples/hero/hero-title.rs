@@ -13,7 +13,7 @@ pub fn HeroTitle() -> impl IntoView {
                     <Text
                         span=true
                         inherit=true
-                        gradient="linear-gradient(45deg,var(--mantine-color-blue-6),var(--mantine-color-cyan-6))"
+                        gradient="linear-gradient(45deg,var(--mantine-color-blue-filled),var(--mantine-color-cyan-filled))"
                     >
                         "fully featured"
                     </Text>" Rust component library for Leptos"
@@ -27,12 +27,8 @@ pub fn HeroTitle() -> impl IntoView {
                 <Group styles=Styles::default().class("root", "hero-title-controls")>
                     <Button
                         size="xl"
-                        styles=Styles::default()
-                            .class("root", "hero-title-control")
-                            .style(
-                                "root",
-                                "background-image:linear-gradient(45deg,var(--mantine-color-blue-6),var(--mantine-color-cyan-6))",
-                            )
+                        variant="gradient"
+                        styles=Styles::default().class("root", "hero-title-control")
                     >
                         "Get started"
                     </Button>

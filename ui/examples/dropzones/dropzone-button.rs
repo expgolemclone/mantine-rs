@@ -24,7 +24,7 @@ pub fn DropzoneButton() -> impl IntoView {
                 })
             >
                 <div style="pointer-events:none">
-                    <Center>
+                    <Center styles=Styles::default().style("root", "line-height:0")>
                         <DropzoneAccept>
                             <Icon
                                 icon=tb::TbDownloadOutline
@@ -54,7 +54,7 @@ pub fn DropzoneButton() -> impl IntoView {
                     </Center>
                     <Text
                         weight="700"
-                        size="lg"
+                        font_size="lg"
                         styles=Styles::default()
                             .style(
                                 "root",

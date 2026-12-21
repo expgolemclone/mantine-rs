@@ -10,7 +10,7 @@ pub fn UserInfoIcons() -> impl IntoView {
             <Avatar src="assets/avatar-2.png" size="94" radius="md" alt="Robert Glassbreaker" />
             <div>
                 <Text
-                    size="xs"
+                    font_size="xs"
                     weight="700"
                     color="dimmed"
                     styles=Styles::default().style("root", "text-transform:uppercase")
@@ -18,7 +18,7 @@ pub fn UserInfoIcons() -> impl IntoView {
                     "Software engineer"
                 </Text>
                 <Text
-                    size="lg"
+                    font_size="lg"
                     weight="500"
                     styles=Styles::default().class("root", "user-info-icons-name")
                 >
@@ -37,7 +37,7 @@ pub fn UserInfoIcons() -> impl IntoView {
                             style="stroke-width:1.5;"
                         />
                     </span>
-                    <Text size="xs" color="dimmed">
+                    <Text font_size="xs" color="dimmed">
                         "robert@glassbreaker.io"
                     </Text>
                 </Group>
@@ -54,7 +54,7 @@ pub fn UserInfoIcons() -> impl IntoView {
                             style="stroke-width:1.5;"
                         />
                     </span>
-                    <Text size="xs" color="dimmed">
+                    <Text font_size="xs" color="dimmed">
                         "+11 (876) 890 56 23"
                     </Text>
                 </Group>

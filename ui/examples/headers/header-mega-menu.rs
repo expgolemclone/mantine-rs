@@ -1,3 +1,4 @@
+use crate::logo::MantineLogo;
 use icondata_tb as tb;
 use leptos::prelude::*;
 use leptos_icons::Icon;
@@ -70,10 +71,7 @@ pub fn HeaderMegaMenu() -> impl IntoView {
                     justify="space-between"
                     styles=Styles::default().style("root", "height:100%")
                 >
-                    <span style="display:inline-flex;align-items:center;gap:7px;font-size:21px;font-weight:650;letter-spacing:-0.7px">
-                        <img alt="" width="28" height="28" src="assets/mantine.svg" />
-                        "Mantine"
-                    </span>
+                    <MantineLogo style="height:30px" />
                     <Group
                         gap="0"
                         styles=Styles::default()
@@ -111,7 +109,7 @@ pub fn HeaderMegaMenu() -> impl IntoView {
                                         .style("root", "padding-inline:var(--mantine-spacing-md)")
                                 >
                                     <Text weight="500">"Features"</Text>
-                                    <Anchor href="#" size="xs">
+                                    <Anchor href="#" font_size="xs">
                                         "View all"
                                     </Anchor>
                                 </Group>
@@ -123,7 +121,7 @@ pub fn HeaderMegaMenu() -> impl IntoView {
                                 <div class="header-mega-menu-dropdown-footer">
                                     <Group justify="space-between">
                                         <div>
-                                            <Text weight="500" size="sm">
+                                            <Text weight="500" font_size="sm">
                                                 "Get started"
                                             </Text>
                                             <Text size="xs" color="dimmed">

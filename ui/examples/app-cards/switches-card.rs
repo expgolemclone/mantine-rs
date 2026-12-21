@@ -26,14 +26,14 @@ pub fn SwitchesCard() -> impl IntoView {
             styles=Styles::default().class("root", "switches-card-card")
         >
             <Text
-                size="lg"
+                font_size="lg"
                 styles=Styles::default().class("root", "switches-card-title")
                 weight="500"
             >
                 "Configure notifications"
             </Text>
             <Text
-                size="xs"
+                font_size="xs"
                 color="dimmed"
                 styles=Styles::default().style("root", "margin:3px 0 var(--mantine-spacing-xl)")
             >

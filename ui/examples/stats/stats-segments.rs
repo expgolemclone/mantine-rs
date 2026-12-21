@@ -14,13 +14,13 @@ pub fn StatsSegments() -> impl IntoView {
         <Paper with_border=true padding="md" radius="md">
             <Group justify="space-between">
                 <Group align="flex-end" gap="xs">
-                    <Text size="xl" weight="700">
+                    <Text font_size="xl" weight="700">
                         "345,765"
                     </Text>
                     <Text
                         color="light-dark(var(--mantine-color-teal-9), var(--mantine-color-teal-text))"
                         styles=Styles::default().class("root", "stats-segments-diff")
-                        size="sm"
+                        font_size="sm"
                         weight="700"
                     >
                         <span>"18%"</span>
@@ -41,7 +41,7 @@ pub fn StatsSegments() -> impl IntoView {
                     />
                 </span>
             </Group>
-            <Text color="dimmed" size="sm">
+            <Text color="dimmed" font_size="sm">
                 "Page views compared to previous month"
             </Text>
             <ProgressRoot
@@ -74,7 +74,7 @@ pub fn StatsSegments() -> impl IntoView {
                         view! {
                             <div class="stats-segments-stat" style:border-bottom-color=color>
                                 <Text
-                                    size="xs"
+                                    font_size="xs"
                                     color="dimmed"
                                     weight="700"
                                     styles=Styles::default()

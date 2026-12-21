@@ -44,13 +44,13 @@ pub fn TableReviews() -> impl IntoView {
                             view! {
                                 <TableTr>
                                     <TableTd>
-                                        <Anchor href="#" size="sm">
+                                        <Anchor href="#" font_size="sm">
                                             {title}
                                         </Anchor>
                                     </TableTd>
                                     <TableTd>{year}</TableTd>
                                     <TableTd>
-                                        <Anchor href="#" size="sm">
+                                        <Anchor href="#" font_size="sm">
                                             {author}
                                         </Anchor>
                                     </TableTd>
@@ -58,14 +58,14 @@ pub fn TableReviews() -> impl IntoView {
                                     <TableTd>
                                         <Group justify="space-between">
                                             <Text
-                                                size="xs"
+                                                font_size="xs"
                                                 color="light-dark(var(--mantine-color-teal-9), var(--mantine-color-teal-text))"
                                                 weight="700"
                                             >
                                                 {format!("{positive:.0}%")}
                                             </Text>
                                             <Text
-                                                size="xs"
+                                                font_size="xs"
                                                 color="light-dark(var(--mantine-color-red-9), var(--mantine-color-red-text))"
                                                 weight="700"
                                             >

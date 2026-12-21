@@ -64,7 +64,7 @@ pub fn FeaturesImages() -> impl IntoView {
                                 <div>
                                     <Text
                                         weight="700"
-                                        size="lg"
+                                        font_size="lg"
                                         styles=Styles::default()
                                             .class("root", "features-images-item-title")
                                     >

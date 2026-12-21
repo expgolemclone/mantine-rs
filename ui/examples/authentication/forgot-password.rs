@@ -12,7 +12,7 @@ pub fn ForgotPassword() -> impl IntoView {
                 .style("root", "text-align:center")>"Forgot your password?"</Title>
             <Text
                 color="dimmed"
-                size="sm"
+                font_size="sm"
                 styles=Styles::default().style("root", "text-align:center")
             >
                 "Enter your email to get a reset link"

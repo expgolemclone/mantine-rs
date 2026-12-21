@@ -1,3 +1,4 @@
+use crate::logo::MantineLogo;
 use icondata_tb as tb;
 use leptos::prelude::*;
 use leptos_icons::Icon;
@@ -25,10 +26,7 @@ pub fn FooterLinks() -> impl IntoView {
         <footer class="footer-links-footer">
             <Container styles=Styles::default().class("root", "footer-links-inner")>
                 <div class="footer-links-logo">
-                    <span style="display:inline-flex;align-items:center;gap:7px;font-size:21px;font-weight:650;letter-spacing:-0.7px">
-                        <img alt="" width="28" height="28" src="assets/mantine.svg" />
-                        "Mantine"
-                    </span>
+                    <MantineLogo style="height:30px" />
                     <Text
                         size="xs"
                         color="dimmed"

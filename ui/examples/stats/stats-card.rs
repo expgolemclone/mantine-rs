@@ -30,7 +30,7 @@ pub fn StatsCard() -> impl IntoView {
             </Text>
             <Text
                 color="dimmed"
-                size="sm"
+                font_size="sm"
                 styles=Styles::default().style("root", "text-align:center")
             >
                 "32 km / week"
@@ -39,10 +39,10 @@ pub fn StatsCard() -> impl IntoView {
                 justify="space-between"
                 styles=Styles::default().style("root", "margin-top:var(--mantine-spacing-xs)")
             >
-                <Text size="sm" color="dimmed">
+                <Text font_size="sm" color="dimmed">
                     "Progress"
                 </Text>
-                <Text size="sm" color="dimmed">
+                <Text font_size="sm" color="dimmed">
                     "62%"
                 </Text>
             </Group>
@@ -55,7 +55,7 @@ pub fn StatsCard() -> impl IntoView {
                 justify="space-between"
                 styles=Styles::default().style("root", "margin-top:var(--mantine-spacing-md)")
             >
-                <Text size="sm">"20 / 36 km"</Text>
+                <Text font_size="sm">"20 / 36 km"</Text>
                 <Badge size="sm">"4 days left"</Badge>
             </Group>
         </Paper>

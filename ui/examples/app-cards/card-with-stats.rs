@@ -29,7 +29,7 @@ pub fn CardWithStats() -> impl IntoView {
                 <Text styles=Styles::default()
                     .class("root", "card-with-stats-title")>"Running challenge"</Text>
                 <Group gap="5">
-                    <Text size="xs" color="dimmed">
+                    <Text font_size="xs" color="dimmed">
                         "80% completed"
                     </Text>
                     <RingProgress
@@ -41,7 +41,7 @@ pub fn CardWithStats() -> impl IntoView {
             </Group>
             <Text
                 color="dimmed"
-                size="xs"
+                font_size="xs"
                 styles=Styles::default()
                     .style("root", "margin:var(--mantine-spacing-sm) 0 var(--mantine-spacing-md)")
             >

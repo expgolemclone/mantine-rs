@@ -1,3 +1,4 @@
+use crate::logo::MantineLogo;
 use crate::navbar_links_group::LinksGroup;
 use crate::user_button::UserButton;
 use icondata_tb as tb;
@@ -11,10 +12,7 @@ pub fn NavbarNested() -> impl IntoView {
         <nav class="navbar-nested-navbar">
             <div class="navbar-nested-header">
                 <Group justify="space-between">
-                    <span style="display:inline-flex;align-items:center;gap:7px;font-size:21px;font-weight:650;letter-spacing:-0.7px">
-                        <img alt="" width="28" height="28" src="assets/mantine.svg" />
-                        "Mantine"
-                    </span>
+                    <MantineLogo style="width:120px" />
                     <Code attr:style="font-weight:700">"v3.1.2"</Code>
                 </Group>
             </div>

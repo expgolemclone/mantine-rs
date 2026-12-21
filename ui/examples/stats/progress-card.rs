@@ -11,14 +11,14 @@ pub fn ProgressCard() -> impl IntoView {
             styles=Styles::default().style("root", "background:var(--mantine-color-body)")
         >
             <Text
-                size="xs"
+                font_size="xs"
                 weight="700"
                 color="dimmed"
                 styles=Styles::default().style("root", "text-transform:uppercase")
             >
                 "Monthly goal"
             </Text>
-            <Text size="lg" weight="500">
+            <Text font_size="lg" weight="500">
                 "$5.431 / $10.000"
             </Text>
             <Progress

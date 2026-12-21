@@ -15,14 +15,14 @@ pub fn StatsRingCard() -> impl IntoView {
         >
             <div class="stats-ring-card-inner">
                 <div>
-                    <Text size="xl" styles=Styles::default().class("root", "stats-ring-card-label")>
+                    <Text font_size="xl" styles=Styles::default().class("root", "stats-ring-card-label")>
                         "Project tasks"
                     </Text>
                     <div>
                         <Text styles=Styles::default()
                             .class("root", "stats-ring-card-lead")
                             .style("root", "margin-top:30px")>{completed}</Text>
-                        <Text size="xs" color="dimmed">
+                        <Text font_size="xs" color="dimmed">
                             "Completed"
                         </Text>
                     </div>
@@ -56,12 +56,12 @@ pub fn StatsRingCard() -> impl IntoView {
                     >
                         <div style="text-align:center">
                             <Text
-                                size="lg"
+                                font_size="lg"
                                 styles=Styles::default().class("root", "stats-ring-card-label")
                             >
                                 {format!("{percent:.0}%")}
                             </Text>
-                            <Text size="xs" color="dimmed">
+                            <Text font_size="xs" color="dimmed">
                                 "Completed"
                             </Text>
                         </div>

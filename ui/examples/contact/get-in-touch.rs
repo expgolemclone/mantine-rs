@@ -16,7 +16,7 @@ pub fn GetInTouch() -> impl IntoView {
             <div class="get-in-touch-wrapper">
                 <div class="get-in-touch-contacts" style="background-image:url(assets/contact.svg)">
                     <Text
-                        size="lg"
+                        font_size="lg"
                         weight="700"
                         styles=Styles::default().class("root", "get-in-touch-title")
                         color="#fff"
@@ -49,7 +49,7 @@ pub fn GetInTouch() -> impl IntoView {
                 </div>
                 <form class="get-in-touch-form" on:submit=move |ev| ev.prevent_default()>
                     <Text
-                        size="lg"
+                        font_size="lg"
                         weight="700"
                         styles=Styles::default().class("root", "get-in-touch-title")
                     >
@@ -75,7 +75,6 @@ pub fn GetInTouch() -> impl IntoView {
                         <Textarea
                             label="Your message"
                             placeholder="Please include all relevant information"
-                            rows=3
                             styles=Styles::default()
                                 .style("root", "margin-top:var(--mantine-spacing-md)")
                         />

@@ -20,8 +20,11 @@
 
 .gradient-segmented-control-label {
   @media (max-width: 27em) {
-    font-size: var(--mantine-font-size-sm);
     padding-inline: 5px;
+  }
+
+  @media (max-width: 21em) {
+    font-size: var(--mantine-font-size-sm);
   }
 
   &,

@@ -29,7 +29,7 @@ pub fn BadgeCard() -> impl IntoView {
             </CardSection>
             <CardSection attr:style="margin-top:var(--mantine-spacing-md)">
                 <Group justify="space-between">
-                    <Text size="lg" weight="500">
+                    <Text font_size="lg" weight="500">
                         "Verudela Beach"
                     </Text>
                     <Badge size="sm" variant="light">
@@ -37,7 +37,7 @@ pub fn BadgeCard() -> impl IntoView {
                     </Badge>
                 </Group>
                 <Text
-                    size="sm"
+                    font_size="sm"
                     styles=Styles::default().style("root", "margin-top:var(--mantine-spacing-xs)")
                 >
                     "Completely renovated for the season 2020, Arena Verudela Beach Apartments are fully equipped and modernly furnished 4-star self-service apartments located on the Adriatic coastline by one of the most beautiful beaches in Pula."

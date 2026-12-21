@@ -69,7 +69,7 @@ pub fn StatsGrid() -> impl IntoView {
                                     </Text>
                                 </Group>
                                 <Text
-                                    size="xs"
+                                    font_size="xs"
                                     color="dimmed"
                                     styles=Styles::default().style("root", "margin-top:7px")
                                 >

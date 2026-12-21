@@ -97,7 +97,7 @@ pub fn StatsControls() -> impl IntoView {
                                     <Text styles=Styles::default()
                                         .class("root", "stats-controls-label")>{label}</Text>
                                     <Text
-                                        size="xs"
+                                        font_size="xs"
                                         styles=Styles::default()
                                             .class("root", "stats-controls-count")
                                     >

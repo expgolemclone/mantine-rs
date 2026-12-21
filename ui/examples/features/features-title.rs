@@ -38,6 +38,7 @@ pub fn FeaturesTitle() -> impl IntoView {
                         "Build accessible web apps with Mantine and Leptos. Choose from ready-made inputs, menus, tables and layouts, then customize them with your own theme."
                     </Text>
                     <Button
+                        variant="gradient"
                         size="lg"
                         radius="md"
                         styles=Styles::default()
@@ -54,6 +55,7 @@ pub fn FeaturesTitle() -> impl IntoView {
                             view! {
                                 <div>
                                     <ThemeIcon
+                                        variant="gradient"
                                         size="44"
                                         radius="md"
                                         styles=Styles::default()
@@ -67,14 +69,14 @@ pub fn FeaturesTitle() -> impl IntoView {
                                         />
                                     </ThemeIcon>
                                     <Text
-                                        size="lg"
+                                        font_size="lg"
                                         weight="500"
                                         styles=Styles::default()
                                             .style("root", "margin-top:var(--mantine-spacing-sm)")
                                     >
                                         {title}
                                     </Text>
-                                    <Text color="dimmed" size="sm">
+                                    <Text color="dimmed" font_size="sm">
                                         {description}
                                     </Text>
                                 </div>

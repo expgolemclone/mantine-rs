@@ -66,10 +66,10 @@ pub fn UsersRolesTable() -> impl IntoView {
                                         <Group gap="sm">
                                             <Avatar size="40" src=avatar radius="40" alt="" />
                                             <div>
-                                                <Text size="sm" weight="500">
+                                                <Text font_size="sm" weight="500">
                                                     {name}
                                                 </Text>
-                                                <Text size="xs" color="dimmed">
+                                                <Text font_size="xs" color="dimmed">
                                                     {email}
                                                 </Text>
                                             </div>

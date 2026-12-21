@@ -22,7 +22,7 @@ pub fn HeroBullets() -> impl IntoView {
                         styles=Styles::default()
                             .style("root", "margin-top:var(--mantine-spacing-md)")
                     >
-                        "Build accessible web apps with Mantine and Leptos. Choose from ready-made inputs, menus, tables and layouts, then customize them with your own theme."
+                        "Build accessible web applications in Rust with Mantine and Leptos. Combine date pickers, menus and data tables, then customize their colors, spacing and typography."
                     </Text>
                     <div style="margin-top:30px">
                         <List
@@ -43,7 +43,7 @@ pub fn HeroBullets() -> impl IntoView {
                         >
                             <ListItem>
                                 <b>"Built with Rust"</b>
-                                " – build type-safe applications with Leptos components"
+                                " – catch mistakes in component props and event handlers at compile time"
                             </ListItem>
                             <ListItem>
                                 <b>"Free and open source"</b>

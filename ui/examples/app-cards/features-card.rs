@@ -26,7 +26,7 @@ pub fn FeaturesCard() -> impl IntoView {
             >
                 <div>
                     <Text weight="500">"Tesla Model S"</Text>
-                    <Text size="xs" color="dimmed">
+                    <Text font_size="xs" color="dimmed">
                         "Free recharge at any station"
                     </Text>
                 </div>
@@ -34,7 +34,7 @@ pub fn FeaturesCard() -> impl IntoView {
             </Group>
             <CardSection attr:style="margin-top:var(--mantine-spacing-md)">
                 <Text
-                    size="sm"
+                    font_size="sm"
                     color="dimmed"
                     styles=Styles::default().class("root", "features-card-label")
                 >
@@ -65,14 +65,14 @@ pub fn FeaturesCard() -> impl IntoView {
                 <Group gap="30">
                     <div>
                         <Text
-                            size="xl"
+                            font_size="xl"
                             weight="700"
                             styles=Styles::default().style("root", "line-height:1")
                         >
                             "$168.00"
                         </Text>
                         <Text
-                            size="sm"
+                            font_size="sm"
                             color="dimmed"
                             weight="500"
                             styles=Styles::default().style("root", "line-height:1;margin-top:3px")

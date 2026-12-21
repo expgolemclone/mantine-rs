@@ -70,7 +70,7 @@ pub fn FeaturesCards() -> impl IntoView {
                                     style="stroke-width:1.5;color:var(--mantine-color-blue-6)"
                                 />
                                 <Text
-                                    size="lg"
+                                    font_size="lg"
                                     weight="500"
                                     styles=Styles::default()
                                         .class("root", "features-cards-card-title")
@@ -79,7 +79,7 @@ pub fn FeaturesCards() -> impl IntoView {
                                     {title}
                                 </Text>
                                 <Text
-                                    size="sm"
+                                    font_size="sm"
                                     color="dimmed"
                                     styles=Styles::default()
                                         .style("root", "margin-top:var(--mantine-spacing-sm)")

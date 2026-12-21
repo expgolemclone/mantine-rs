@@ -42,14 +42,14 @@ pub fn FeaturesAsymmetrical() -> impl IntoView {
                                     </span>
                                     <Text
                                         weight="700"
-                                        size="lg"
+                                        font_size="lg"
                                         styles=Styles::default()
                                             .class("root", "features-asymmetrical-title")
                                             .style("root", "margin:5px 0 var(--mantine-spacing-xs)")
                                     >
                                         {title}
                                     </Text>
-                                    <Text color="dimmed" size="sm">
+                                    <Text color="dimmed" font_size="sm">
                                         {description}
                                     </Text>
                                 </div>

@@ -12,8 +12,8 @@ pub fn CommentHtml() -> impl IntoView {
             <Group>
                 <Avatar src="assets/avatar-2.png" alt="Jacob Warnhalter" radius="xl" />
                 <div>
-                    <Text size="sm">"Jacob Warnhalter"</Text>
-                    <Text size="xs" color="dimmed">
+                    <Text font_size="sm">"Jacob Warnhalter"</Text>
+                    <Text font_size="xs" color="dimmed">
                         "10 minutes ago"
                     </Text>
                 </div>

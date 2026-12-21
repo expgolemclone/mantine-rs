@@ -1,3 +1,4 @@
+use crate::logo::MantineLogo;
 use icondata_tb as tb;
 use leptos::prelude::*;
 use leptos_icons::Icon;
@@ -34,7 +35,7 @@ pub fn DoubleNavbar() -> impl IntoView {
             <div class="double-navbar-wrapper">
                 <div class="double-navbar-aside">
                     <div class="double-navbar-logo">
-                        <img width="30" height="30" src="assets/mantine.svg" alt="Mantine" />
+                        <MantineLogo mark=true style="height:30px;width:30px" />
                     </div>
                     {links
                         .into_iter()

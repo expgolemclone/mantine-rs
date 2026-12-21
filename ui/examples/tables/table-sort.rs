@@ -83,28 +83,31 @@ pub fn TableSort() -> impl IntoView {
         rows
     };
     view! {
-        <TextInput
-            placeholder="Search by any field"
-            aria_label="Search by any field"
-            styles=Styles::default().style("root", "margin-bottom:var(--mantine-spacing-md)")
-            left_section=move || {
-                view! {
-                    <Icon
-                        icon=tb::TbSearchOutline
-                        width="16"
-                        height="16"
-                        style="stroke-width:1.5;"
-                    />
+        <ScrollArea>
+            <TextInput
+                placeholder="Search by any field"
+                aria_label="Search by any field"
+                styles=Styles::default().style("root", "margin-bottom:var(--mantine-spacing-md)")
+                left_section=move || {
+                    view! {
+                        <Icon
+                            icon=tb::TbSearchOutline
+                            width="16"
+                            height="16"
+                            style="stroke-width:1.5;"
+                        />
+                    }
                 }
-            }
-            value=search
-        />
-        <TableScrollContainer min_width="700">
+                value=search
+            />
             <Table
                 horizontal_spacing="md"
                 vertical_spacing="xs"
                 layout="fixed"
-                styles=Styles::default().class("th", "table-sort-th")
+                styles=Styles::default()
+                    .class("thead", "table-sort-head")
+                    .class("th", "table-sort-th")
+                    .style("table", "min-width:700px")
             >
                 <TableThead>
                     <TableTr>
@@ -135,7 +138,7 @@ pub fn TableSort() -> impl IntoView {
                                             }
                                         >
                                             <Group justify="space-between">
-                                                <Text weight="500" size="sm">
+                                                <Text weight="500" font_size="sm">
                                                     {title}
                                                 </Text>
                                                 <Center styles=Styles::default()
@@ -189,6 +192,6 @@ pub fn TableSort() -> impl IntoView {
                     }}
                 </TableTbody>
             </Table>
-        </TableScrollContainer>
+        </ScrollArea>
     }
 }

@@ -20,7 +20,7 @@ pub fn CheckboxCard() -> impl IntoView {
                 >
                     "mantine"
                 </Text>
-                <Text size="sm" color="dimmed">
+                <Text font_size="sm" color="dimmed">
                     "Core components library: inputs, buttons, overlays, etc."
                 </Text>
             </div>

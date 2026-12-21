@@ -88,7 +88,7 @@
         "examples": [
           { "name": "ActionToggle", "title": "Color scheme toggle", "width": 0 },
           { "name": "ButtonCopy", "title": "Copy to clipboard button", "width": 240 },
-          { "name": "ButtonMenu", "title": "Button with menu", "width": 136 },
+          { "name": "ButtonMenu", "title": "Button with menu", "width": 120 },
           { "name": "ButtonProgress", "title": "Button with loading progress", "width": 220 },
           { "name": "SocialButtons", "title": "Social buttons", "width": 0 },
           { "name": "SplitButton", "title": "Split button", "width": 120 }

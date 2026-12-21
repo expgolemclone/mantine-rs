@@ -24,6 +24,7 @@
 }
 
 .language-picker-icon {
+  display: flex;
   transition: transform 150ms ease;
   transform: rotate(0deg);
 

@@ -1,3 +1,4 @@
+use crate::logo::MantineLogo;
 use icondata_tb as tb;
 use leptos::prelude::*;
 use leptos_icons::Icon;
@@ -18,13 +19,7 @@ pub fn NavbarMinimalColored() -> impl IntoView {
     view! {
         <nav class="navbar-minimal-colored-navbar">
             <Center>
-                <img
-                    style="filter:grayscale(1) brightness(4)"
-                    width="30"
-                    height="30"
-                    src="assets/mantine.svg"
-                    alt="Mantine"
-                />
+                <MantineLogo mark=true inverted=true style="height:30px;width:30px" />
             </Center>
             <div class="navbar-minimal-colored-navbar-main">
                 <Stack justify="center" gap="0">

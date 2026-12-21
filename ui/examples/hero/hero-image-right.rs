@@ -17,7 +17,7 @@ pub fn HeroImageRight() -> impl IntoView {
                             <Text
                                 span=true
                                 inherit=true
-                                gradient="linear-gradient(45deg,var(--mantine-color-pink-6),var(--mantine-color-yellow-6))"
+                                gradient="linear-gradient(45deg,var(--mantine-color-pink-filled),var(--mantine-color-yellow-filled))"
                             >
                                 "fully featured"
                             </Text>" Rust component library"
@@ -31,12 +31,13 @@ pub fn HeroImageRight() -> impl IntoView {
                             "Build accessible web apps with Mantine and Leptos. Choose from ready-made inputs, menus, tables and layouts, then customize them with your own theme."
                         </Text>
                         <Button
+                            variant="gradient"
                             size="xl"
                             styles=Styles::default()
                                 .class("root", "hero-image-right-control")
                                 .style(
                                     "root",
-                                    "margin-top:40px;background-image:linear-gradient(45deg,var(--mantine-color-pink-6),var(--mantine-color-yellow-6))",
+                                    "margin-top:40px;background-image:linear-gradient(45deg,var(--mantine-color-pink-filled),var(--mantine-color-yellow-filled))",
                                 )
                         >
                             "Get started"

@@ -1,3 +1,4 @@
+use crate::logo::MantineLogo;
 use leptos::prelude::*;
 use mantine::*;
 
@@ -9,10 +10,7 @@ pub fn HeaderSimple() -> impl IntoView {
     view! {
         <header class="header-simple-header">
             <Container size="md" styles=Styles::default().class("root", "header-simple-inner")>
-                <span style="display:inline-flex;align-items:center;gap:7px;font-size:21px;font-weight:650;letter-spacing:-0.7px">
-                    <img alt="" width="28" height="28" src="assets/mantine.svg" />
-                    "Mantine"
-                </span>
+                <MantineLogo />
                 <Group gap="5" styles=Styles::default().class("root", "header-simple-desktop")>
                     {links
                         .into_iter()

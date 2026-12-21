@@ -65,7 +65,7 @@ pub fn UsersTable() -> impl IntoView {
                                     <TableTd>
                                         <Group gap="sm">
                                             <Avatar size="30" src=avatar radius="30" alt="" />
-                                            <Text size="sm" weight="500">
+                                            <Text font_size="sm" weight="500">
                                                 {name}
                                             </Text>
                                         </Group>
@@ -88,7 +88,7 @@ pub fn UsersTable() -> impl IntoView {
                                         </Anchor>
                                     </TableTd>
                                     <TableTd>
-                                        <Text size="sm">{phone}</Text>
+                                        <Text font_size="sm">{phone}</Text>
                                     </TableTd>
                                     <TableTd>
                                         <Group gap="0" justify="flex-end">

@@ -11,7 +11,7 @@ pub fn ProgressCardColored() -> impl IntoView {
             styles=Styles::default().class("root", "progress-card-colored-card")
         >
             <Text
-                size="xs"
+                font_size="xs"
                 weight="700"
                 styles=Styles::default()
                     .class("root", "progress-card-colored-title")
@@ -20,7 +20,7 @@ pub fn ProgressCardColored() -> impl IntoView {
                 "Monthly goal"
             </Text>
             <Text
-                size="lg"
+                font_size="lg"
                 weight="500"
                 styles=Styles::default().class("root", "progress-card-colored-stats")
             >

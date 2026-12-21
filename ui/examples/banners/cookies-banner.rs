@@ -24,7 +24,7 @@ pub fn CookiesBanner() -> impl IntoView {
                     styles=Styles::default()
                         .style("root", "margin-bottom:var(--mantine-spacing-xs)")
                 >
-                    <Text size="md" weight="500">
+                    <Text font_size="md" weight="500">
                         "Allow cookies"
                     </Text>
                     <CloseButton
@@ -33,7 +33,7 @@ pub fn CookiesBanner() -> impl IntoView {
                         on:click=move |_| open.set(false)
                     />
                 </Flex>
-                <Text color="dimmed" size="xs">
+                <Text color="dimmed" font_size="xs">
                     "So the deal is, we want to spy on you. We would like to know what did you have for today's breakfast, where do you live, how much do you earn and like 50 other things. To view our landing page you will have to accept all cookies. That's all, and remember that we are watching..."
                 </Text>
                 <Show when=move || preferences.get()>

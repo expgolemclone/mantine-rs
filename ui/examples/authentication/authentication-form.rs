@@ -111,7 +111,7 @@ pub fn AuthenticationForm() -> impl IntoView {
                         styles=Styles::default()
                             .style(
                                 "root",
-                                "color:var(--mantine-color-bright);opacity:.85;font-size:var(--mantine-font-size-xs)",
+                                "color:var(--mantine-color-bright);opacity:.85;font-size:var(--mantine-font-size-xs);line-height:var(--mantine-line-height-xs)",
                             )
                         on:click=move |_| {
                             register.update(|r| *r = !*r);

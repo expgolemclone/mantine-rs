@@ -47,10 +47,10 @@ pub fn TableSelection() -> impl IntoView {
     });
     let update = Callback::new(move |_| all.set(rows.iter().all(|row| row.get_untracked())));
     view! {
-        <TableScrollContainer min_width="800">
+        <ScrollArea>
             <Table
                 vertical_spacing="sm"
-                styles=Styles::default().class("tr", "table-selection-row")
+                styles=Styles::default().class("tr", "table-selection-row").style("table", "min-width:800px")
             >
                 <TableThead>
                     <TableTr>
@@ -97,6 +97,6 @@ pub fn TableSelection() -> impl IntoView {
                         .collect_view()}
                 </TableTbody>
             </Table>
-        </TableScrollContainer>
+        </ScrollArea>
     }
 }
