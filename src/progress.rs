@@ -43,15 +43,18 @@ pub fn ProgressSection(
     #[prop(optional)] styles: Styles,
     #[prop(optional)] children: Option<Children>,
 ) -> impl IntoView {
+    let styles = styles.resolve("Progress");
+    let theme = use_theme();
     let color = if color.is_empty() {
-        use_theme().primary_color.clone()
+        &theme.primary_color
     } else {
-        color
+        &color
     };
-    let style = styles.css(
-        "section",
-        &format!("--progress-section-color:{}", crate::color(&color)),
-    );
+    let mut vars = format!("--progress-section-color:{}", theme.resolve_color(color));
+    if theme.auto_contrast {
+        set(&mut vars, "--progress-label-color", &theme.contrast(color));
+    }
+    let style = styles.css("section", &vars);
     let percent = move || format!("{}%", value.get().clamp(0., 100.));
     view! {<div class=styles.classes("section",css::SECTION) style=style style:--progress-section-size=percent
         data-striped=flag(striped||animated) data-animated=flag(animated)
@@ -184,7 +187,8 @@ pub fn SemiCircleProgress(
             <circle cx=center cy=center r=r fill="none" stroke="var(--scp-empty-segment-color)" stroke-width=thickness
                 stroke-dasharray=len stroke-dashoffset=len class="mantine-SemiCircleProgress-emptySegment"/>
             <circle cx=center cy=center r=r fill="none" stroke="var(--scp-filled-segment-color)" stroke-width=thickness
-                stroke-dasharray=len stroke-dashoffset=move||len*value.get().clamp(0.,100.)/100. class=semi::FILLED_SEGMENT/>
+                stroke-dasharray=len stroke-dashoffset=move||len*value.get().clamp(0.,100.)/100.
+                stroke-opacity=move||(value.get()<=0.).then_some("0") class=semi::FILLED_SEGMENT/>
         </svg>
         {children.map(|v|view!{<div class=semi::LABEL data-position=label_position data-orientation=if down{"down"}else{"up"}>{v()}</div>})}
     </div>}

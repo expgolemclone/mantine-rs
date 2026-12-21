@@ -31,6 +31,14 @@ writeFileSync('src/countries.rs', header + 'use super::Country;\npub static COUN
 let classes = header;
 let stylesheet = header;
 const modules = new Set();
+// Some components share a CSS module but expose distinct Styles API selectors.
+const componentNames = {
+  ActionIcon: { group: 'ActionIconGroup', groupSection: 'ActionIconGroupSection' },
+  Avatar: { group: 'AvatarGroup' },
+  Button: { group: 'ButtonGroup', groupSection: 'ButtonGroupSection' },
+  Combobox: { chevron: 'ComboboxChevron' },
+  Table: { scrollContainer: 'TableScrollContainer', scrollContainerInner: 'TableScrollContainer' },
+};
 for (const pkg of packages) {
   const dir = join(root, pkg);
   if (JSON.parse(read(join(dir, 'package.json'))).version !== version) throw new Error(pkg);
@@ -50,7 +58,8 @@ for (const pkg of packages) {
     classes += `pub mod ${module} {\n`;
     for (const [selector, hash] of Object.entries(selectors)) {
       const key = snake(selector).toUpperCase();
-      const value = selector.includes('-') ? hash : `${hash} mantine-${name}-${selector}`;
+      const component = componentNames[name]?.[selector] ?? name;
+      const value = selector.includes('-') ? hash : `${hash} mantine-${component}-${selector}`;
       classes += `    pub const ${key}: &str = "${value}";\n`;
     }
     classes += '}\n';

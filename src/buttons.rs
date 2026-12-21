@@ -71,7 +71,17 @@ pub(crate) fn control_vars(
         &format!("--{prefix}-radius"),
         &crate::radius(radius),
     );
-    if !size.is_empty() {
+    if matches!(prefix, "button" | "section") {
+        for suffix in ["height", "padding-x"] {
+            let key = format!("{prefix}-{suffix}");
+            set(&mut css, &format!("--{key}"), &size_var(&key, size));
+        }
+        set(
+            &mut css,
+            &format!("--{prefix}-fz"),
+            &font_size(size.trim_start_matches("compact-")),
+        );
+    } else if !size.is_empty() {
         let key = format!("{prefix}-size");
         set(&mut css, &format!("--{key}"), &size_var(&key, size));
     }
@@ -96,23 +106,8 @@ pub fn Button(
     children: Children,
 ) -> impl IntoView {
     let styles = styles.resolve("Button");
-    let mut vars = control_vars("button", "", &radius, &color, &variant, auto_contrast);
+    let mut vars = control_vars("button", &size, &radius, &color, &variant, auto_contrast);
     set(&mut vars, "--button-justify", &justify);
-    set(
-        &mut vars,
-        "--button-height",
-        &size_var("button-height", &size),
-    );
-    set(
-        &mut vars,
-        "--button-padding-x",
-        &size_var("button-padding-x", &size),
-    );
-    set(
-        &mut vars,
-        "--button-fz",
-        &font_size(size.trim_start_matches("compact-")),
-    );
     let section = |pos: &'static str, view: ViewFnOnce| view! {<span class=styles.classes("section",btn::SECTION) style=styles.css("section","") data-position=pos>{view.run()}</span>};
     let busy = move || flag(loading.get());
     let inactive = move || disabled.get() || loading.get();
@@ -218,11 +213,13 @@ macro_rules! group {
         pub fn $name(
             #[prop(default="horizontal".into(),into)] orientation:String,
             #[prop(optional,into)] border_width:String,
+            #[prop(optional)] styles:Styles,
             children:Children
         )->impl IntoView{
+            let styles=styles.resolve(stringify!($name));
             let mut vars=String::new();
             set(&mut vars,concat!("--",$prefix,"-border-width"),&length(&border_width));
-            view!{<div role="group" class=$part::GROUP data-orientation=orientation style=vars>{children()}</div>}
+            view!{<div role="group" class=styles.classes("group",$part::GROUP) data-orientation=orientation style=styles.css("group",&vars)>{children()}</div>}
         }
     };
 }
@@ -230,22 +227,26 @@ group!(ButtonGroup, btn, "button");
 group!(ActionIconGroup, ai, "ai");
 
 macro_rules! section {
-    ($name:ident,$part:ident,$prefix:literal) => {
+    ($name:ident,$part:ident) => {
         #[component]
         pub fn $name(
             #[prop(optional,into)] size:String,
             #[prop(optional,into)] color:String,
             #[prop(optional,into)] variant:String,
             #[prop(optional,into)] radius:String,
+            #[prop(optional)] auto_contrast:Option<bool>,
+            #[prop(optional)] styles:Styles,
             children:Children
         )->impl IntoView{
-            let style=control_vars($prefix,&size,&radius,&color,&variant,None);
-            view!{<div class=$part::GROUP_SECTION style=style data-size=opt(size) data-variant=opt(variant)>{children()}</div>}
+            let styles = styles.resolve(stringify!($name));
+            let vars = control_vars("section",&size,&radius,&color,&variant,auto_contrast);
+            view!{<div class=styles.classes("groupSection",$part::GROUP_SECTION) style=styles.css("groupSection",&vars)
+                data-size=opt(size) data-variant=opt(variant)>{children()}</div>}
         }
     };
 }
-section!(ButtonGroupSection, btn, "button");
-section!(ActionIconGroupSection, ai, "ai");
+section!(ButtonGroupSection, btn);
+section!(ActionIconGroupSection, ai);
 
 #[component]
 pub fn Burger(
@@ -255,6 +256,7 @@ pub fn Burger(
     #[prop(optional, into)] line_size: String,
     #[prop(optional)] styles: Styles,
 ) -> impl IntoView {
+    let styles = styles.resolve("Burger");
     let mut css = String::new();
     set(&mut css, "--burger-size", &size_var("burger-size", &size));
     set(&mut css, "--burger-color", &crate::color(&color));

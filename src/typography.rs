@@ -1,7 +1,7 @@
 use crate::{classes as c, theme::*};
 use leptos::{context::Provider, prelude::*};
 
-fn text_vars(size: &str, color: &str, weight: &str) -> String {
+fn text_vars(size: &str, fz: &str, color: &str, weight: &str) -> String {
     let mut css = String::new();
     set(&mut css, "--text-fz", &font_size(size));
     if matches!(size, "xs" | "sm" | "md" | "lg" | "xl") {
@@ -11,7 +11,8 @@ fn text_vars(size: &str, color: &str, weight: &str) -> String {
             &size_var("mantine-line-height", size),
         );
     }
-    set(&mut css, "color", &crate::color(color));
+    set(&mut css, "font-size", &font_size(fz));
+    set(&mut css, "color", &text_color(color));
     set(&mut css, "font-weight", weight);
     css
 }
@@ -19,6 +20,7 @@ fn text_vars(size: &str, color: &str, weight: &str) -> String {
 #[component]
 pub fn Text(
     #[prop(optional, into)] size: String,
+    #[prop(optional, into)] font_size: String,
     #[prop(optional, into)] color: String,
     #[prop(optional, into)] weight: String,
     #[prop(optional, into)] gradient: String,
@@ -33,7 +35,7 @@ pub fn Text(
 ) -> impl IntoView {
     let styles = styles.resolve("Text");
     let class = styles.classes("root", &join(&["mantine-focus-auto", c::text::ROOT]));
-    let mut vars = text_vars(&size, &color, &weight);
+    let mut vars = text_vars(&size, &font_size, &color, &weight);
     if let Some(n) = line_clamp {
         set(&mut vars, "--text-line-clamp", &n.to_string());
     }
@@ -98,6 +100,7 @@ pub fn Title(
 pub fn Anchor(
     #[prop(into)] href: String,
     #[prop(default="hover".into(),into)] underline: String,
+    #[prop(optional, into)] font_size: String,
     #[prop(optional, into)] color: String,
     #[prop(optional, into)] size: String,
     #[prop(optional, into)] weight: String,
@@ -109,7 +112,7 @@ pub fn Anchor(
         "root",
         &join(&["mantine-focus-auto", c::anchor::ROOT, c::text::ROOT]),
     );
-    let style = styles.css("root", &text_vars(&size, &color, &weight));
+    let style = styles.css("root", &text_vars(&size, &font_size, &color, &weight));
     view! {<a class=class style=style data-underline=underline href=href data-size=opt(size)>{children()}</a>}
 }
 
@@ -302,7 +305,11 @@ pub fn List(
         &size_var("mantine-line-height", &size),
     );
     set(&mut style, "list-style-type", &list_style_type);
-    let kind = (list_style_type == "none").then_some("none");
+    let kind = if icon.is_some() {
+        Some("none".into())
+    } else {
+        opt(list_style_type)
+    };
     let content = view! {<Provider value=ListConfig{centered,icon}>{children()}</Provider>};
     if ordered {
         view!{<ol class=c::list::ROOT data-type=kind style=style data-with-padding=flag(with_padding)>{content}</ol>}.into_any()

@@ -53,6 +53,7 @@ impl Theme {
         }
         if let Some(font) = &self.font_family {
             set(&mut vars, "--mantine-font-family", font);
+            set(&mut vars, "--mantine-font-family-headings", font);
         }
         if self.cursor_type != "default" {
             set(&mut vars, "--mantine-cursor-type", &self.cursor_type);
@@ -74,7 +75,6 @@ impl Theme {
                 "light",
                 "light-hover",
                 "light-color",
-                "contrast",
             ] {
                 set(
                     &mut vars,
@@ -95,37 +95,61 @@ impl Theme {
         if !vars.is_empty() {
             let _ = write!(css, "{selector}{{{vars}}}");
         }
-        for (scheme, main, light, hover, text) in
-            [("light", 6, 0.1, 0.12, 6), ("dark", 8, 0.15, 0.2, 3)]
-        {
-            if self.colors.is_empty() {
-                break;
-            }
+        if self.colors.is_empty() && self.primary_color == "blue" && !self.auto_contrast {
+            return css;
+        }
+        for (scheme, main, text) in [("light", 6, 6), ("dark", 8, 4)] {
+            let dark = scheme == "dark";
             let _ = write!(css, "{selector}[data-mantine-color-scheme={scheme}]{{");
+            if self.primary_color != "blue" {
+                set(
+                    &mut css,
+                    "--mantine-color-anchor",
+                    &palette(&self.primary_color, text),
+                );
+            }
+            if self.auto_contrast
+                && let Some(color) = self.swatch(&self.primary_color, main)
+            {
+                set(
+                    &mut css,
+                    "--mantine-primary-color-contrast",
+                    &self.contrast(color),
+                );
+            }
             for (name, scale) in &self.colors {
-                let p = format!("--mantine-color-{name}");
-                for (key, value) in [
-                    ("filled", palette(name, main)),
-                    ("filled-hover", palette(name, main + 1)),
-                    (
-                        "text",
-                        palette(name, if scheme == "dark" { 4 } else { main }),
-                    ),
-                    ("light", alpha(&scale[main], light)),
-                    ("light-hover", alpha(&scale[main], hover)),
-                    ("light-color", palette(name, text)),
-                    (
-                        "outline",
-                        palette(name, if scheme == "dark" { 4 } else { main }),
-                    ),
-                    (
-                        "outline-hover",
-                        alpha(&scale[if scheme == "dark" { 4 } else { main }], 0.05),
-                    ),
-                    ("contrast", self.contrast(&scale[main])),
-                ] {
-                    set(&mut css, &format!("{p}-{key}"), &value);
-                }
+                let mut add = |key: &str, value: String| {
+                    set(&mut css, &format!("--mantine-color-{name}-{key}"), &value);
+                };
+                add("filled", palette(name, main));
+                add("filled-hover", palette(name, main + 1));
+                add(
+                    "text",
+                    if dark {
+                        palette(name, text)
+                    } else {
+                        palette(name, "filled")
+                    },
+                );
+                add(
+                    "light",
+                    if dark {
+                        darken(&scale[9], 0.5)
+                    } else {
+                        palette(name, 1)
+                    },
+                );
+                add(
+                    "light-hover",
+                    if dark {
+                        darken(&scale[9], 0.3)
+                    } else {
+                        palette(name, 2)
+                    },
+                );
+                add("light-color", palette(name, if dark { 0 } else { 9 }));
+                add("outline", palette(name, text));
+                add("outline-hover", alpha(&scale[text], 0.05));
             }
             css.push('}');
         }
@@ -145,29 +169,48 @@ impl Theme {
             })
     }
 
-    fn contrast(&self, value: &str) -> String {
-        let light = parse_hex(value).is_some_and(|rgb| {
-            let channels = rgb.map(|c| {
-                let v = c as f32 / 255.;
-                if v <= 0.04045 {
+    pub(crate) fn contrast(&self, color: &str) -> String {
+        let (name, shade) = split_shade(color);
+        let value = self.swatch(name, shade.unwrap_or(6)).unwrap_or(color);
+        let luminance = if let Some(oklch) = value.strip_prefix("oklch(") {
+            oklch
+                .split_once('%')
+                .and_then(|(lightness, _)| lightness.trim().parse::<f32>().ok())
+                .unwrap_or_default()
+                / 100.
+        } else if value == "white" {
+            1.
+        } else if let Some(color) = crate::parse_color(value) {
+            let [r, g, b] = color.rgb().map(|c| {
+                let v = f32::from(c) / 255.;
+                if v <= 0.03928 {
                     v / 12.92
                 } else {
                     ((v + 0.055) / 1.055).powf(2.4)
                 }
             });
-            channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722
-                > self.luminance_threshold
-        });
-        color_var(if light { "black" } else { "white" })
+            r * 0.2126 + g * 0.7152 + b * 0.0722
+        } else {
+            0.
+        };
+        color_var(if luminance > self.luminance_threshold {
+            "black"
+        } else {
+            "white"
+        })
     }
 
     pub fn resolve_color(&self, color: &str) -> String {
+        self.color_token(color, "filled")
+    }
+
+    fn color_token(&self, color: &str, unshaded: &str) -> String {
         let (name, shade) = split_shade(color);
         if self.swatch(name, 0).is_some() {
             if let Some(shade) = shade {
                 palette(name, shade)
             } else {
-                palette(name, "filled")
+                palette(name, unshaded)
             }
         } else if matches!(
             color,
@@ -303,7 +346,7 @@ impl Theme {
                     parsed,
                     hover,
                     if auto_contrast.unwrap_or(self.auto_contrast) {
-                        self.contrast(raw)
+                        self.contrast(color)
                     } else {
                         white()
                     },
@@ -494,6 +537,11 @@ pub fn MantineThemeProvider(
         if theme.cursor_type == base.cursor_type {
             theme.cursor_type = parent.cursor_type.clone();
         }
+        theme.auto_contrast |= parent.auto_contrast;
+        theme.respect_reduced_motion |= parent.respect_reduced_motion;
+        if theme.luminance_threshold == base.luminance_threshold {
+            theme.luminance_threshold = parent.luminance_threshold;
+        }
         for (name, value) in &parent.colors {
             theme
                 .colors
@@ -658,6 +706,9 @@ fn color_var(name: &str) -> String {
 }
 pub fn color(value: &str) -> String {
     use_theme().resolve_color(value)
+}
+pub(crate) fn text_color(value: &str) -> String {
+    use_theme().color_token(value, "text")
 }
 pub fn rem(value: f64) -> String {
     format!("calc({}rem * var(--mantine-scale))", value / 16.)

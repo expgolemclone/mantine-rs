@@ -32,7 +32,8 @@ pub fn Paper(
 #[component]
 pub fn Overlay(
     #[prop(optional, into)] color: String,
-    #[prop(default = 0.6)] opacity: f32,
+    #[prop(optional)] opacity: Option<f32>,
+    #[prop(default = 0.6)] background_opacity: f32,
     #[prop(optional, into)] gradient: String,
     #[prop(optional, into)] radius: String,
     #[prop(optional, into)] blur: String,
@@ -44,11 +45,17 @@ pub fn Overlay(
 ) -> impl IntoView {
     let styles = styles.resolve("Overlay");
     let bg = if gradient.is_empty() {
-        alpha(if color.is_empty() { "#000" } else { &color }, opacity)
+        alpha(
+            if color.is_empty() { "#000" } else { &color },
+            background_opacity,
+        )
     } else {
         gradient
     };
     let mut css = format!("--overlay-bg:{bg};--overlay-z-index:{z_index};");
+    if let Some(opacity) = opacity {
+        set(&mut css, "opacity", &opacity.to_string());
+    }
     if !blur.is_empty() {
         set(
             &mut css,

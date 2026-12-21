@@ -21,7 +21,7 @@ pub fn Box(
         ("width", length(&width)),
         ("height", length(&height)),
         ("background", crate::color(&bg)),
-        ("color", crate::color(&color)),
+        ("color", text_color(&color)),
     ] {
         set(&mut style, prop, &value);
     }
@@ -106,6 +106,7 @@ pub fn Center(
     #[prop(optional)] styles: Styles,
     children: Children,
 ) -> impl IntoView {
+    let styles = styles.resolve("Center");
     view! {<div class=styles.classes("root",c::center::ROOT) style=styles.css("root","") data-inline=flag(inline)>{children()}</div>}
 }
 
@@ -161,6 +162,7 @@ pub fn Divider(
     #[prop(optional)] styles: Styles,
 ) -> impl IntoView {
     let mut vars = String::new();
+    let styles = styles.resolve("Divider");
     set(&mut vars, "--divider-color", &crate::color(&color));
     set(&mut vars, "--divider-border-style", &variant);
     set(
@@ -172,7 +174,7 @@ pub fn Divider(
     let labeled = !vertical && !label.is_empty();
     view! {<div class=styles.classes("root",c::divider::ROOT) role="separator"
         aria-orientation=orientation data-orientation=orientation style=styles.css("root",&vars) data-with-label=flag(labeled)>
-        {labeled.then(||view!{<span class=styles.classes("label",c::divider::LABEL) data-position=opt(label_position)>{label}</span>})}
+        {labeled.then(||view!{<span class=styles.classes("label",c::divider::LABEL) style=styles.css("label","") data-position=opt(label_position)>{label}</span>})}
     </div>}
 }
 
@@ -189,6 +191,7 @@ pub fn SimpleGrid(
     #[prop(optional)] styles: Styles,
     children: Children,
 ) -> impl IntoView {
+    let styles = styles.resolve("SimpleGrid");
     let gap = crate::spacing(&spacing);
     let row = if vertical_spacing.is_empty() {
         gap.clone()

@@ -24,8 +24,8 @@ pub mod action_icon {
     pub const ROOT: &str = "m_8d3f4000 mantine-ActionIcon-root";
     pub const ICON: &str = "m_8d3afb97 mantine-ActionIcon-icon";
     pub const LOADER: &str = "m_302b9fb1 mantine-ActionIcon-loader";
-    pub const GROUP: &str = "m_1a0f1b21 mantine-ActionIcon-group";
-    pub const GROUP_SECTION: &str = "m_437b6484 mantine-ActionIcon-groupSection";
+    pub const GROUP: &str = "m_1a0f1b21 mantine-ActionIconGroup-group";
+    pub const GROUP_SECTION: &str = "m_437b6484 mantine-ActionIconGroupSection-groupSection";
 }
 pub mod affix {
     pub const ROOT: &str = "m_7f854edf mantine-Affix-root";
@@ -64,7 +64,7 @@ pub mod aspect_ratio {
     pub const ROOT: &str = "m_71ac47fc mantine-AspectRatio-root";
 }
 pub mod avatar {
-    pub const GROUP: &str = "m_11def92b mantine-Avatar-group";
+    pub const GROUP: &str = "m_11def92b mantine-AvatarGroup-group";
     pub const ROOT: &str = "m_f85678b6 mantine-Avatar-root";
     pub const IMAGE: &str = "m_11f8ac07 mantine-Avatar-image";
     pub const PLACEHOLDER: &str = "m_104cd71f mantine-Avatar-placeholder";
@@ -98,8 +98,8 @@ pub mod button {
     pub const LABEL: &str = "m_811560b9 mantine-Button-label";
     pub const SECTION: &str = "m_a74036a mantine-Button-section";
     pub const LOADER: &str = "m_a25b86ee mantine-Button-loader";
-    pub const GROUP: &str = "m_80d6d844 mantine-Button-group";
-    pub const GROUP_SECTION: &str = "m_70be2a01 mantine-Button-groupSection";
+    pub const GROUP: &str = "m_80d6d844 mantine-ButtonGroup-group";
+    pub const GROUP_SECTION: &str = "m_70be2a01 mantine-ButtonGroupSection-groupSection";
 }
 pub mod card {
     pub const ROOT: &str = "m_e615b15f mantine-Card-root";
@@ -194,7 +194,7 @@ pub mod combobox {
     pub const FOOTER: &str = "m_82b967cb mantine-Combobox-footer";
     pub const GROUP: &str = "m_254f3e4f mantine-Combobox-group";
     pub const GROUP_LABEL: &str = "m_2bb2e9e5 mantine-Combobox-groupLabel";
-    pub const CHEVRON: &str = "m_2943220b mantine-Combobox-chevron";
+    pub const CHEVRON: &str = "m_2943220b mantine-ComboboxChevron-chevron";
     pub const OPTIONS_DROPDOWN_OPTION: &str = "m_390b5f4 mantine-Combobox-optionsDropdownOption";
     pub const OPTIONS_DROPDOWN_CHECK_ICON: &str = "m_8ee53fc2 mantine-Combobox-optionsDropdownCheckIcon";
     pub const OPTIONS_DROPDOWN_CHECK_PLACEHOLDER: &str = "m_a530ee0a mantine-Combobox-optionsDropdownCheckPlaceholder";
@@ -602,8 +602,8 @@ pub mod table {
     pub const TBODY: &str = "m_b2404537 mantine-Table-tbody";
     pub const THEAD: &str = "m_b242d975 mantine-Table-thead";
     pub const CAPTION: &str = "m_9e5a3ac7 mantine-Table-caption";
-    pub const SCROLL_CONTAINER: &str = "m_a100c15 mantine-Table-scrollContainer";
-    pub const SCROLL_CONTAINER_INNER: &str = "m_62259741 mantine-Table-scrollContainerInner";
+    pub const SCROLL_CONTAINER: &str = "m_a100c15 mantine-TableScrollContainer-scrollContainer";
+    pub const SCROLL_CONTAINER_INNER: &str = "m_62259741 mantine-TableScrollContainer-scrollContainerInner";
 }
 pub mod tabs {
     pub const ROOT: &str = "m_89d60db1 mantine-Tabs-root";
