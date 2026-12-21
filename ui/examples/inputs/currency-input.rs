@@ -24,13 +24,12 @@ pub fn CurrencyInput() -> impl IntoView {
                 )
             right_section=move || {
                 view! {
-                    <VisuallyHidden>
-                        <label for="currency">"Currency"</label>
-                    </VisuallyHidden>
                     <NativeSelect
-                        id="currency"
+                        aria_label="Currency"
                         data=currencies
-                        styles=Styles::default().class("root", "currency-input-select")
+                        styles=Styles::default()
+                            .style("wrapper", "--input-right-section-width:28px")
+                            .class("input", "currency-input-select")
                     />
                 }
             }

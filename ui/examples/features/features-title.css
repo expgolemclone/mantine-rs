@@ -11,11 +11,8 @@
   color: light-dark(var(--mantine-color-black), var(--mantine-color-white));
 }
 
-
-.features-title-grid {
-  display: grid;
-  gap: 80px;
-  @media (min-width: 62em) { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+@media (width < 62em) {
+  .features-title-column { flex-basis: 100%; max-width: 100%; }
 }
 
 .features-title-gradient {

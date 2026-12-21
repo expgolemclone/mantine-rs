@@ -126,14 +126,10 @@ leptos = {{ version = "0.8", features = ["csr"] }}
         if rust.contains("js_sys::") {
             manifest.push_str("js-sys = \"0.3\"\n");
         }
-        let features: Vec<_> = [
-            ("web_sys::File", "File"),
-            ("web_sys::HtmlElement", "HtmlElement"),
-            (".location()", "Location"),
-        ]
-        .into_iter()
-        .filter_map(|(usage, feature)| includes(usage).then_some(feature))
-        .collect();
+        let features: Vec<_> = [("web_sys::File", "File"), (".location()", "Location")]
+            .into_iter()
+            .filter_map(|(usage, feature)| includes(usage).then_some(feature))
+            .collect();
         if !features.is_empty() {
             manifest.push_str(&format!(
                 "web-sys = {{ version = \"0.3\", features = {features:?} }}\n"

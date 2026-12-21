@@ -45,8 +45,8 @@ pub fn SocialButtons() -> impl IntoView {
                     view! {
                         <Icon
                             icon=tb::TbBrandFacebookFilled
-                            width="16"
-                            height="16"
+                            width="14"
+                            height="14"
                             style="stroke-width:1.5;"
                         />
                     }

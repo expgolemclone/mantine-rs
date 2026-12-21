@@ -109,11 +109,11 @@ pub fn TableScrollArea() -> impl IntoView {
     ];
     let scrolled = RwSignal::new(false);
     view! {
-        <div
-            style="height:300px;overflow:auto"
-            on:scroll=move |event| {
-                scrolled.set(event_target::<web_sys::HtmlElement>(&event).scroll_top() != 0)
-            }
+        <ScrollArea
+            height="300"
+            on_scroll_position_change=Callback::new(move |position: ScrollPosition| {
+                scrolled.set(position.y != 0)
+            })
         >
             <Table styles=Styles::default()
                 .style("table", "min-width:700px")
@@ -140,6 +140,6 @@ pub fn TableScrollArea() -> impl IntoView {
                         .collect_view()}
                 </TableTbody>
             </Table>
-        </div>
+        </ScrollArea>
     }
 }

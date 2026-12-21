@@ -29,13 +29,13 @@ pub fn FeaturesTitle() -> impl IntoView {
     ];
     view! {
         <div class="features-title-wrapper">
-            <div class="features-title-grid">
-                <div>
+            <Grid gap="80">
+                <GridCol span=5 styles=Styles::default().class("col", "features-title-column")>
                     <Title styles=Styles::default().class("root", "features-title-title") order=2>
                         "A fully featured Rust component library for your next project"
                     </Title>
                     <Text color="dimmed">
-                        "Build accessible web apps with Mantine and Leptos. Choose from ready-made inputs, menus, tables and layouts, then customize them with your own theme."
+                        "Build accessible web applications with Rust and Leptos. Start with ready-made inputs, menus, tables and layouts, then customize them with your own theme."
                     </Text>
                     <Button
                         variant="gradient"
@@ -47,44 +47,46 @@ pub fn FeaturesTitle() -> impl IntoView {
                     >
                         "Get started"
                     </Button>
-                </div>
-                <SimpleGrid breakpoints=vec![(992, 2)] spacing="30">
-                    {features
-                        .into_iter()
-                        .map(|(icon, title, description)| {
-                            view! {
-                                <div>
-                                    <ThemeIcon
-                                        variant="gradient"
-                                        size="44"
-                                        radius="md"
-                                        styles=Styles::default()
-                                            .class("root", "features-title-gradient")
-                                    >
-                                        <Icon
-                                            icon=icon
-                                            width="26"
-                                            height="26"
-                                            style="stroke-width:1.5"
-                                        />
-                                    </ThemeIcon>
-                                    <Text
-                                        font_size="lg"
-                                        weight="500"
-                                        styles=Styles::default()
-                                            .style("root", "margin-top:var(--mantine-spacing-sm)")
-                                    >
-                                        {title}
-                                    </Text>
-                                    <Text color="dimmed" font_size="sm">
-                                        {description}
-                                    </Text>
-                                </div>
-                            }
-                        })
-                        .collect_view()}
-                </SimpleGrid>
-            </div>
+                </GridCol>
+                <GridCol span=7 styles=Styles::default().class("col", "features-title-column")>
+                    <SimpleGrid breakpoints=vec![(992, 2)] spacing="30">
+                        {features
+                            .into_iter()
+                            .map(|(icon, title, description)| {
+                                view! {
+                                    <div>
+                                        <ThemeIcon
+                                            variant="gradient"
+                                            size="44"
+                                            radius="md"
+                                            styles=Styles::default()
+                                                .class("root", "features-title-gradient")
+                                        >
+                                            <Icon
+                                                icon=icon
+                                                width="26"
+                                                height="26"
+                                                style="stroke-width:1.5"
+                                            />
+                                        </ThemeIcon>
+                                        <Text
+                                            font_size="lg"
+                                            weight="500"
+                                            styles=Styles::default()
+                                                .style("root", "margin-top:var(--mantine-spacing-sm)")
+                                        >
+                                            {title}
+                                        </Text>
+                                        <Text color="dimmed" font_size="sm">
+                                            {description}
+                                        </Text>
+                                    </div>
+                                }
+                            })
+                            .collect_view()}
+                    </SimpleGrid>
+                </GridCol>
+            </Grid>
         </div>
     }
 }

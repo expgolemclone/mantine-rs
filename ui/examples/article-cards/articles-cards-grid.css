@@ -3,6 +3,7 @@
 }
 
 .articles-cards-grid-card {
+  height: 100%;
   border: 1px solid transparent;
   position: relative;
   transition:
