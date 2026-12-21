@@ -380,9 +380,11 @@ pub fn ColorWheel(
     let value = axis.value;
     let step = step.clamp(0.001, 360.);
     let last = ((360. / step).ceil() - 1.) * step;
+    let thumb = NodeRef::new();
     let drag = Drag::new(
         disabled,
         move |pt| {
+            pt.focus_on_start(thumb);
             let nearest = (pt.angle() / step).round() * step;
             axis.change
                 .run(if nearest >= 360. { 0. } else { round3(nearest) });
@@ -435,7 +437,7 @@ pub fn ColorWheel(
         data-disabled=move||flag(disabled.get())
         on:pointerdown=move|e|drag.down(e) on:pointermove=move|e|drag.moved(e,false)
         on:pointerup=move|e|drag.end(e) on:lostpointercapture=move|e|drag.end(e)>
-        <div role="slider" tabindex=move||if disabled.get(){-1}else{0} aria-valuemin="0" aria-valuemax="360" aria-valuenow=move||value.get()
+        <div node_ref=thumb role="slider" tabindex=move||if disabled.get(){-1}else{0} aria-valuemin="0" aria-valuemax="360" aria-valuenow=move||value.get()
             aria-valuetext=move||format!("{}°",value.get()) aria-label=aria_label aria-disabled=move||flag(disabled.get())
             class=styles.classes("thumb",cw::THUMB) style=styles.css("thumb","") on:keydown=key data-hidden=flag(!with_thumb_indicator)
             style:background-color=move||shade(value.get()) style:transform=move||format!("rotate({}deg) translateY(calc(-1 * var(--cw-thumb-offset)))",value.get())></div>

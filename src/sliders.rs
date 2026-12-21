@@ -91,7 +91,7 @@ impl Scale {
             ((stepped * round).round() / round).clamp(self.min, self.max)
         }
     }
-    fn key(self, e: &KeyboardEvent, value: f64, radial: bool, vertical_down: bool) -> Option<f64> {
+    fn key(self, e: &KeyboardEvent, value: f64, radial: bool) -> Option<f64> {
         let rtl = dom::rtl(&event_target::<web_sys::Element>(e));
         let dir = match e.key().as_str() {
             "Home" => return Some(self.snap(self.min)),
@@ -110,20 +110,8 @@ impl Scale {
                     -1
                 }
             }
-            "ArrowUp" => {
-                if vertical_down {
-                    -1
-                } else {
-                    1
-                }
-            }
-            "ArrowDown" => {
-                if vertical_down {
-                    1
-                } else {
-                    -1
-                }
-            }
+            "ArrowUp" => 1,
+            "ArrowDown" => -1,
             "PageUp" => 2,
             "PageDown" => -2,
             _ => return None,
@@ -325,7 +313,8 @@ impl Track {
                 length(&thumb_size)
             },
         );
-        let selected = RwSignal::new(1);
+        let root = NodeRef::new();
+        let selected = RwSignal::new(offset);
         let hovered = RwSignal::new(false);
         let focused = RwSignal::new(None::<usize>);
         let orientation = if vertical { "vertical" } else { "horizontal" };
@@ -337,26 +326,40 @@ impl Track {
             disabled,
             move |p| {
                 let raw = scale.min + p.ratio(vertical) * (scale.max - scale.min);
-                if p.start {
+                let value = scale.snap(raw);
+                p.focus_on_start(root);
+                if pair && p.start {
                     let [a, b] = untrack(move || values.get());
-                    let index =
-                        usize::from(!pair || (a - raw).abs() >= (b - raw).abs() && raw >= a);
-                    selected.set(index);
-                    if let Some(el) = handles[index].get_untracked() {
-                        dom::focus(&el);
-                    }
+                    selected.set(usize::from((a - value).abs() > (b - value).abs()));
                 }
-                values.set(scale, selected.get_untracked(), scale.snap(raw));
+                values.set(scale, selected.get_untracked(), value);
             },
             Some(Callback::new(move |_| values.finish())),
         );
+        let key = move |e: KeyboardEvent| {
+            let i = focused
+                .get_untracked()
+                .unwrap_or_else(|| selected.get_untracked());
+            if !disabled.get_untracked()
+                && let Some(v) = scale.key(&e, untrack(move || values.get()[i]), false)
+            {
+                e.prevent_default();
+                e.stop_propagation();
+                if let Some(el) = handles[i].get_untracked() {
+                    dom::focus(&el);
+                }
+                values.set(scale, i, v);
+                values.finish();
+            }
+        };
         let unavailable = move || flag(disabled.get());
         let thumbs=(offset..2).map(|i|{
             let dragging=move||drag.active.get().is_some()&&selected.get()==i;
             let visible=move||label_always_on||!disabled.get()&&(dragging()||focused.get()==Some(i)||show_label_on_hover&&hovered.get());
             let label_class=class("label",sl::LABEL);
+            let label_css=styles.css("label","");
             let show=move||visible().then(||view!{
-                <div class=label_class.clone()>{move||{let v=values.get()[i];label.map_or_else(||v.to_string(),|f|f.run(v))}}</div>
+                <div class=label_class.clone() style=label_css.clone()>{move||{let v=values.get()[i];label.map_or_else(||v.to_string(),|f|f.run(v))}}</div>
             });
             view!{<div node_ref=handles[i] class=class("thumb",&join(&["mantine-focus-auto",sl::THUMB])) role="slider"
                 style=styles.css("thumb","") style:--slider-thumb-offset=move||format!("{}%",scale.percent(values.get()[i]))
@@ -364,10 +367,7 @@ impl Track {
                 aria-valuemin=scale.min aria-valuemax=scale.max aria-valuenow=move||values.get()[i]
                 aria-orientation=orientation aria-disabled=move||disabled.get().to_string() data-disabled=unavailable
                 data-size=pair.then(||size.clone()) data-dragging=move||flag(dragging())
-                on:focus=move|_|focused.set(Some(i)) on:blur=move|_|focused.set(None)
-                on:keydown=move|e|if !disabled.get_untracked()&&let Some(v)=scale.key(&e,untrack(move||values.get()[i]),false,false){
-                    e.prevent_default();e.stop_propagation();values.set(scale,i,v);values.finish();
-                }>
+                on:focus=move|_|focused.set(Some(i)) on:blur=move|_|focused.set(None)>
                 {show}
             </div>}
         }).collect_view();
@@ -376,31 +376,26 @@ impl Track {
                 let [a,b]=values.get();
                 flag((m.value>=a.min(b)&&m.value<=a.max(b))!=inverted)
             };
-            view!{<div class=class("markWrapper",sl::MARK_WRAPPER) style:--mark-offset=format!("{}%",scale.percent(m.value))>
-                <div class=class("mark",sl::MARK) data-filled=filled data-disabled=unavailable></div>
-                {opt(m.label).map(|s|view!{<div class=class("markLabel",sl::MARK_LABEL)>{s}</div>})}
+            view!{<div class=class("markWrapper",sl::MARK_WRAPPER) style=styles.css("markWrapper","") style:--mark-offset=format!("{}%",scale.percent(m.value))>
+                <div class=class("mark",sl::MARK) style=styles.css("mark","") data-filled=filled data-disabled=unavailable></div>
+                {opt(m.label).map(|s|view!{<div class=class("markLabel",sl::MARK_LABEL) style=styles.css("markLabel","")>{s}</div>})}
             </div>}
         }).collect_view();
         let inputs=(offset..2).map(|i|{
             let key=if !pair||name.is_empty(){name.clone()}else{format!("{}_{}",name,if i==0{"from"}else{"to"})};
             view!{<input type="hidden" name=opt(key) value=move||values.get()[i] disabled=move||disabled.get()/>}
         }).collect_view();
-        let bar = move || {
-            let [a, b] = values.get().map(|v| scale.percent(v));
-            format!(
-                "--slider-bar-width:calc({}% + 2 * var(--slider-size));--slider-bar-offset:calc({}% - var(--slider-size))",
-                (b - a).abs(),
-                a.min(b)
-            )
-        };
+        let bar = move || values.get().map(|v| scale.percent(v));
         view!{<div class=class("root",sl::ROOT) style=styles.css("root",&vars) data-size=size
-            data-orientation=vertical.then_some("vertical") tabindex="-1"
-            on:pointerenter=move|_|hovered.set(true) on:pointerleave=move|_|hovered.set(false)>
-            <div class=class("trackContainer",sl::TRACK_CONTAINER) data-disabled=unavailable>
-                <div class=class("track",sl::TRACK) node_ref=drag.node data-disabled=unavailable data-inverted=flag(inverted)
-                    on:pointerdown=move|e|drag.down(e) on:pointermove=move|e|drag.moved(e,false)
-                    on:pointerup=move|e|drag.end(e) on:pointercancel=move|e|drag.end(e) on:lostpointercapture=move|e|drag.end(e)>
-                    <div class=class("bar",sl::BAR) data-disabled=unavailable data-inverted=flag(inverted) style=bar></div>
+            node_ref=root data-orientation=orientation tabindex="-1" on:keydown=key>
+            <div class=class("trackContainer",sl::TRACK_CONTAINER) style=styles.css("trackContainer","") data-disabled=unavailable
+                node_ref=drag.node on:pointerenter=move|_|hovered.set(true) on:pointerleave=move|_|hovered.set(false)
+                on:pointerdown=move|e|drag.down(e) on:pointermove=move|e|drag.moved(e,false)
+                on:pointerup=move|e|drag.end(e) on:pointercancel=move|e|drag.end(e) on:lostpointercapture=move|e|drag.end(e)>
+                <div class=class("track",sl::TRACK) style=styles.css("track","") data-disabled=unavailable data-inverted=flag(inverted)>
+                    <div class=class("bar",sl::BAR) data-disabled=unavailable data-inverted=flag(inverted) style=styles.css("bar","")
+                        style:--slider-bar-width=move||{let [a,b]=bar();format!("calc({}% + 2 * var(--slider-size))",(b-a).abs())}
+                        style:--slider-bar-offset=move||{let [a,b]=bar();format!("calc({}% - var(--slider-size))",a.min(b))}></div>
                     {thumbs}<div>{marks}</div>
                 </div>
             </div>
@@ -591,18 +586,22 @@ pub fn AngleSlider(
     let mut vars = String::from("touch-action:none;");
     set(&mut vars, "--slider-size", &length(&size));
     set(&mut vars, "--thumb-size", &length(&thumb_size));
+    let styles = styles.resolve("AngleSlider");
     let marks = scale.marks.get_value();
-    let marks=(!marks.is_empty()).then(||view!{<div class=angle::MARKS>
-        {marks.into_iter().map(|m|view!{<div class=angle::MARK data-label=opt(m.label) style:--angle=format!("{}deg",m.value)></div>}).collect_view()}
+    let marks=(!marks.is_empty()).then(||view!{<div class=styles.classes("marks",angle::MARKS) style=styles.css("marks","")>
+        {marks.into_iter().map(|m|view!{<div class=styles.classes("mark",angle::MARK) style=styles.css("mark","")
+            data-label=opt(m.label) style:--angle=format!("{}deg",m.value)></div>}).collect_view()}
     </div>});
     view! {<div node_ref=drag.node class=styles.classes("root",&join(&["mantine-focus-auto",angle::ROOT])) style=styles.css("root",&vars)
         on:pointerdown=move|e|drag.down(e) on:pointermove=move|e|drag.moved(e,false)
         on:pointerup=move|e|drag.end(e) on:lostpointercapture=move|e|drag.end(e)>
         {marks}
-        {with_label.then(||view!{<div class=angle::LABEL>{move||format_label.map_or_else(||value.get().to_string(),|f|f.run(value.get()))}</div>})}
-        <div class=angle::THUMB role="slider" aria-valuemin="0" aria-valuemax="360" aria-valuenow=move||value.get()
+        {with_label.then(||view!{<div class=styles.classes("label",angle::LABEL) style=styles.css("label","")>
+            {move||format_label.map_or_else(||value.get().to_string(),|f|f.run(value.get()))}</div>})}
+        <div class=styles.classes("thumb",angle::THUMB) style=styles.css("thumb","")
+            role="slider" aria-valuemin="0" aria-valuemax="360" aria-valuenow=move||value.get()
             aria-label=opt(aria_label) aria-disabled=move||disabled.get().to_string() tabindex=move||if disabled.get(){-1}else{0}
-            on:keydown=move|e|if !disabled.get_untracked()&&let Some(v)=scale.key(&e,value.get_untracked(),true,false){
+            on:keydown=move|e|if !disabled.get_untracked()&&let Some(v)=scale.key(&e,value.get_untracked(),true){
                 e.prevent_default();update(v);finish();
             } style:transform=move||format!("rotate({}deg)",value.get())></div>
         <input type="hidden" name=opt(name) value=move||value.get()/>
@@ -637,13 +636,47 @@ pub fn CompareSlider(
             f.run(v);
         }
     };
+    let handle_ref = NodeRef::new();
     let drag = Drag::new(
         disabled,
-        move |p| update(if vertical { p.y() } else { p.ratio(false) } * 100.),
+        move |p| {
+            p.focus_on_start(handle_ref);
+            update(if vertical { p.y() } else { p.x() } * 100.);
+        },
         None,
     );
+    let key = move |e: KeyboardEvent| {
+        if disabled.get_untracked() {
+            return;
+        }
+        let current = position.get_untracked();
+        let down_step = if vertical {
+            keyboard_step
+        } else {
+            -keyboard_step
+        };
+        let next = match e.key().as_str() {
+            "Home" => 0.,
+            "End" => 100.,
+            "ArrowLeft" => current - keyboard_step,
+            "ArrowRight" => current + keyboard_step,
+            "ArrowUp" => current - down_step,
+            "ArrowDown" => current + down_step,
+            _ => return,
+        };
+        e.prevent_default();
+        update(next);
+    };
+    let duration = move || {
+        if change_position_on_hover || drag.active.get().is_some() {
+            0
+        } else {
+            transition_duration
+        }
+    };
     let orientation = if vertical { "vertical" } else { "horizontal" };
-    let mut vars = format!("--compare-transition-duration:{transition_duration}ms;");
+    let styles = styles.resolve("CompareSlider");
+    let mut vars = String::new();
     set(&mut vars, "--compare-handle-size", &length(&handle_size));
     set(&mut vars, "--compare-divider-color", &color(&divider_color));
     set(
@@ -652,7 +685,6 @@ pub fn CompareSlider(
         &length(&divider_width),
     );
     let custom = flag(handle.is_some());
-    let scale = Scale::new(0., 100., keyboard_step, None, None, vec![], false);
     let icon=handle.map(|f|f.run()).unwrap_or_else(||{
         let left="9 6 3 12 9 18";let right="15 6 21 12 15 18";
         view!{<svg data-compare-handle-icon="true" viewBox="0 0 24 24" width="60%" height="60%" fill="none"
@@ -662,19 +694,17 @@ pub fn CompareSlider(
     });
     view! {<div class=styles.classes("root",cmp::ROOT) style=styles.css("root",&vars) data-orientation=orientation
         node_ref=drag.node data-disabled=move||flag(disabled.get()) style:--compare-position=move||format!("{}%",position.get())
+        style:--compare-transition-duration=move||format!("{}ms",duration())
         on:pointerdown=move|e|drag.down(e) on:pointermove=move|e|drag.moved(e,change_position_on_hover)
-        on:pointerup=move|e|drag.end(e) on:lostpointercapture=move|e|drag.end(e)>
-        <div class=cmp::AFTER>{after.run()}</div>
-        <div class=cmp::BEFORE>{before.run()}</div>
-        <div class=cmp::DIVIDER>
-            <div class=styles.classes("handle",&join(&["mantine-focus-auto",cmp::HANDLE])) data-custom=custom
+        on:pointerup=move|e|drag.end(e) on:pointercancel=move|e|drag.end(e) on:lostpointercapture=move|e|drag.end(e)>
+        <div class=styles.classes("after",cmp::AFTER) style=styles.css("after","")>{after.run()}</div>
+        <div class=styles.classes("before",cmp::BEFORE) style=styles.css("before","")>{before.run()}</div>
+        <div class=styles.classes("divider",cmp::DIVIDER) style=styles.css("divider","")>
+            <div node_ref=handle_ref class=styles.classes("handle",&join(&["mantine-focus-auto",cmp::HANDLE])) style=styles.css("handle","") data-custom=custom
                 role="slider" aria-orientation=orientation data-hidden=flag(!with_handle) aria-disabled=move||flag(disabled.get())
                 aria-label=opt(aria_label) tabindex=move||if disabled.get(){-1}else{0}
-                aria-valuemin="0" aria-valuemax="100" aria-valuenow=move||position.get()
-                aria-valuetext=move||format!("{:.0}%",position.get())
-                on:keydown=move|e|if !disabled.get_untracked()&&let Some(v)=scale.key(&e,position.get_untracked(),false,vertical){
-                    e.prevent_default();update(v);
-                }>{icon}</div>
+                aria-valuemin="0" aria-valuemax="100" aria-valuenow=move||position.get().round()
+                aria-valuetext=move||format!("{}%",position.get().round()) on:keydown=key>{icon}</div>
         </div>
     </div>}
 }

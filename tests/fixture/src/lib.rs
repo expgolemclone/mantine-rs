@@ -166,10 +166,12 @@ fn Examples() -> impl IntoView {
                 <div><NumberInput label="Number" default_value=42.0/></div>
                 <div><Stat label="Profit" value=45.0 diff=20.0/></div>
                 <div><RollingNumber value=123.0/></div>
-                <div><Slider default_value=30.0 marks=vec![SliderMark::new(20.,"a")]/></div>
+                <div><Slider default_value=30.0 marks=vec![SliderMark::new(20.,"a")]
+                    styles=Styles::default().style("track","height:6px").style("bar","background-color:teal").style("markLabel","font-weight:700")/></div>
                 <div><RangeSlider default_value=[10.,70.]/></div>
-                <div><AngleSlider default_value=45.0/></div>
-                <div><CompareSlider before=||"Left" after=||"Right"/></div>
+                <div><AngleSlider default_value=45.0 styles=Styles::default().style("label","font-size:11px")/></div>
+                <div><CompareSlider before=||"Left" after=||"Right" default_position=32.5 transition_duration=120
+                    styles=Styles::default().style("root","height:96px").style("divider","opacity:0.75").style("handle","border-radius:4px")/></div>
                 <div><Rating default_value=1.0 count=3/></div>
                 <div><Select data=choices(["A","B"]) default_value="B" label="Pick one" styles=Styles::default().style("input","border-radius:15px")/></div>
                 <div><MultiSelect data=choices(["A","B"]) default_value=vec!["B".to_string()]/></div>

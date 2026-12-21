@@ -237,6 +237,30 @@ async function compare() {
   const pointer = (node, type, clientY, clientX = 0) => node.dispatchEvent(new PointerEvent(type, {
     pointerId: 1, pointerType: 'mouse', isPrimary: true, button: 0, clientX, clientY, bubbles: true, cancelable: true,
   }));
+  const slider = find('.mantine-Slider-trackContainer');
+  const track = slider.getBoundingClientRect();
+  pointer(slider, 'pointerdown', track.top + 1, track.left + track.width / 4);
+  pointer(slider, 'pointerup', track.top + 1, track.left + track.width / 4);
+  await tick();
+  expect(find('.mantine-Slider-thumb').ariaValueNow === '25' && !find('.mantine-Slider-label'),
+    'the full slider track is interactive without leaving a stuck label');
+  key(document.activeElement, 'ArrowRight');
+  await tick();
+  expect(document.activeElement === find('.mantine-Slider-thumb') && document.activeElement.ariaValueNow === '26',
+    'keyboard input after clicking the slider focuses its thumb');
+  const compareSlider = find('.mantine-CompareSlider-root');
+  const handle = compareSlider.querySelector('[role=slider]');
+  const splitter = compareSlider.getBoundingClientRect();
+  pointer(compareSlider, 'pointerdown', splitter.top + 1, splitter.left + splitter.width * 0.323);
+  await tick();
+  expect(document.activeElement === handle && handle.ariaValueNow === '32' &&
+    compareSlider.style.getPropertyValue('--compare-transition-duration') === '0ms', 'comparison handle follows the pointer without a transition');
+  pointer(compareSlider, 'pointerup', splitter.top + 1, splitter.left + splitter.width * 0.323);
+  key(handle, 'ArrowRight');
+  await tick();
+  const split = parseFloat(compareSlider.style.getPropertyValue('--compare-position'));
+  expect(Math.abs(split - 37.3) < 0.01 && handle.ariaValueText === '37%' &&
+    compareSlider.style.getPropertyValue('--compare-transition-duration') === '120ms', 'keyboard step preserves fractional comparison position');
   const viewports = [viewport(react), viewport(rust)];
   for (const area of viewports) area.scrollTop = area.scrollHeight;
   await frames();

@@ -111,10 +111,13 @@ export function reference(element, scheme) {
       <div><M.NumberInput label="Number" defaultValue={42}/></div>
       <div><M.Stat label="Profit" value={45} diff={20}/></div>
       <div><M.RollingNumber value={123}/></div>
-      <div><M.Slider defaultValue={30} marks={[{value:20,label:'a'}]}/></div>
+      <div><M.Slider defaultValue={30} marks={[{value:20,label:'a'}]} styles={{
+        track: { height: 6 }, bar: { backgroundColor: 'teal' }, markLabel: { fontWeight: 700 },
+      }}/></div>
       <div><M.RangeSlider defaultValue={[10,70]}/></div>
-      <div><M.AngleSlider defaultValue={45}/></div>
-      <div><M.CompareSlider before="Left" after="Right"/></div>
+      <div><M.AngleSlider defaultValue={45} styles={{ label: { fontSize: 11 } }}/></div>
+      <div><M.CompareSlider before="Left" after="Right" defaultPosition={32.5} transition={120}
+        styles={{ root: { height: 96 }, divider: { opacity: 0.75 }, handle: { borderRadius: 4 } }}/></div>
       <div><M.Rating defaultValue={1} count={3}/></div>
       <div><M.Select data={['A','B']} defaultValue="B" label="Pick one" styles={{input:{borderRadius:15}}}/></div>
       <div><M.MultiSelect data={['A','B']} defaultValue={['B']}/></div>

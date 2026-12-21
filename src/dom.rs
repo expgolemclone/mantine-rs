@@ -193,7 +193,17 @@ impl Point {
     pub fn angle(self) -> f64 {
         let dx = self.offset[0] - self.size[0] / 2.;
         let dy = self.offset[1] - self.size[1] / 2.;
-        (dy.atan2(dx).to_degrees() + 90.).rem_euclid(360.)
+        180. - dx.atan2(dy).to_degrees()
+    }
+    pub fn focus_on_start(self, target: NodeRef<leptos::html::Div>) {
+        if self.start
+            && let Some(el) = target.get_untracked()
+        {
+            let opts = web_sys::FocusOptions::new();
+            opts.set_prevent_scroll(true);
+            opts.set_focus_visible(false);
+            let _ = el.focus_with_options(&opts);
+        }
     }
 }
 pub(crate) fn rtl(el: &Element) -> bool {
