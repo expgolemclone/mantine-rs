@@ -34,6 +34,7 @@ js-sys = "0.3"
 wasm-bindgen-futures = "0.4"
 gloo-events = "0.2"
 serde_json = "1"
+rrule = { version = "0.14", optional = true }
 similar = { version = "3.3", optional = true }
 syntect = { version = "5.3", default-features = false, features = ["default-syntaxes", "default-themes", "regex-fancy"], optional = true }
 qrcode = { version = "0.14", default-features = false }
@@ -42,7 +43,7 @@ chrono = { version = "0.4", default-features = false, features = ["std", "wasmbi
 [features]
 default = []
 dates = ["dep:chrono"]
-schedule = ["dates"]
+schedule = ["dates", "dep:rrule"]
 charts = []
 code-highlight = ["dep:similar", "serde_json/preserve_order", "web-sys/HtmlTemplateElement", "web-sys/DocumentFragment"]
 syntect = ["code-highlight", "dep:syntect"]

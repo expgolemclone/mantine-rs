@@ -94,3 +94,7 @@ pub use code_highlight::*;
 mod dates;
 #[cfg(feature = "dates")]
 pub use dates::*;
+#[cfg(feature = "schedule")]
+mod schedule;
+#[cfg(feature = "schedule")]
+pub use schedule::*;

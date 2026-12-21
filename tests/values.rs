@@ -360,3 +360,118 @@ fn date_selection_and_time_intervals() {
         "12:03:00 pm"
     );
 }
+
+#[cfg(feature = "schedule")]
+#[test]
+fn schedule_recurrence_preserves_wall_time_exclusions_and_moved_occurrences() {
+    use mantine::*;
+    let day = |d| date(2025, 3, d).and_hms_opt(9, 30, 0).unwrap();
+    let mut rule = ScheduleRecurrenceData::new("RRULE:FREQ=WEEKLY;COUNT=5;BYDAY=MO,WE");
+    rule.exdate.push(day(5));
+    let series = ScheduleEventData::new(
+        "standup",
+        "Standup",
+        day(3),
+        day(3) + chrono::Duration::minutes(30),
+        "blue",
+    )
+    .recurring(rule);
+    let moved = series.instance(day(10)).moved_to(day(11));
+    let events = expand_recurring_events(&[series.clone(), moved.clone()], day(3), day(12), 10);
+    assert_eq!(
+        events.iter().map(|e| e.start).collect::<Vec<_>>(),
+        [day(3), day(11), day(12)]
+    );
+    assert_eq!(
+        events[1].recurring_instance.as_ref().unwrap().recurrence_id,
+        day(10)
+    );
+    assert_eq!(events[2].duration(), chrono::Duration::minutes(30));
+    let short = expand_recurring_events(
+        &[series],
+        day(10) + chrono::Duration::minutes(15),
+        day(12),
+        1,
+    );
+    assert_eq!(short.len(), 1);
+    assert_eq!(short[0].start, day(10));
+    assert_eq!(
+        expand_recurring_events(&[moved], day(11), day(11), 1).len(),
+        1
+    );
+}
+#[cfg(feature = "schedule")]
+#[test]
+fn schedule_slot_geometry_and_collision_rules() {
+    use mantine::*;
+    let day = date(2024, 2, 29);
+    let at = |s| day.and_time(parse_time(s).unwrap());
+    let make = |id, a, b| ScheduleEventData::new(id, "Meeting", at(a), at(b), "blue").resource("R");
+    let axis = ScheduleTimeAxis::new("08:30", "12:15", 30).unwrap();
+    let slots = axis.slots();
+    assert_eq!(slots.len(), 8);
+    assert_eq!(
+        get_slot_label_groups(&slots)
+            .iter()
+            .map(|g| g.slots_count)
+            .collect::<Vec<_>>(),
+        [1, 2, 2, 2, 1]
+    );
+    assert_eq!(slots[7].duration, 900);
+    assert_eq!(clamp_slot_label_interval(30, 20), 60);
+    assert_eq!(clamp_interval_minutes(7), 60);
+    let a = make(1, "08:30", "10:00");
+    let b = make(2, "09:00", "09:30");
+    let c = make(3, "09:30", "10:30");
+    assert!(!is_events_overlap(&b, &c));
+    let placed = position_day_events([&a, &b, &c], day, axis, EventOverlapMode::Columns);
+    assert_eq!(placed[0].position.height, 37.5);
+    assert_eq!(placed[0].position.width, 50.);
+    assert_eq!(placed[2].position.column, 1);
+    let cascade = position_day_events([&a, &b, &c], day, axis, EventOverlapMode::Cascade);
+    assert_eq!(cascade[1].position.offset, 20.);
+    let shifted = calculate_drop_time(&b, at("11:00"), 0.6, axis, Some(15));
+    assert_eq!(shifted.start, at("11:15"));
+    assert_eq!(shifted.duration(), b.duration());
+    let candidates = [
+        a.clone(),
+        a.clone().resource("X"),
+        a.clone().background(),
+        ScheduleEventData::all_day("day", "day", day, "red").resource("R"),
+    ];
+    assert_eq!(event_conflicts(&b, &candidates, true).len(), 1);
+    assert_eq!(event_conflicts(&b, &candidates, false).len(), 2);
+    assert!(is_event_placement_allowed(&shifted, &candidates, true));
+}
+#[cfg(feature = "schedule")]
+#[test]
+fn schedule_segments_clip_and_pack_across_hidden_columns() {
+    use mantine::*;
+    let friday = date(2024, 3, 1);
+    let monday = date(2024, 3, 4);
+    let event = ScheduleEventData::new(
+        "1",
+        "Away",
+        friday.and_hms_opt(0, 0, 0).unwrap(),
+        date(2024, 3, 5).and_hms_opt(0, 0, 0).unwrap(),
+        "red",
+    );
+    let other = ScheduleEventData::all_day("2", "Open", friday, "green");
+    let segments = position_month_events([&event, &other], &[friday, monday], 2);
+    assert_eq!(segments.len(), 3);
+    assert!(segments[0].clip_end && segments[1].clip_start);
+    assert_eq!(segments[2].row, 1);
+    assert_eq!(event.end_day(), monday);
+    let groups = [ScheduleResourceGroup::new(
+        "Team",
+        ["b", "a", "b", "unknown"],
+    )];
+    let resources = ["a", "b", "c"].map(|id| ScheduleResourceData::new(id, id));
+    let r = get_ordered_resources(&resources, &groups);
+    assert_eq!(
+        r.iter().map(|r| r.resource.id.as_str()).collect::<Vec<_>>(),
+        ["b", "a", "c"]
+    );
+    assert_eq!(r[1].position(), Some("last"));
+    assert_eq!(r[2].position(), None);
+}

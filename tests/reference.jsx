@@ -2,6 +2,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import * as M from '@mantine/core';
+import { AgendaView, CurrentTimeIndicator, ScheduleEvent, MoreEvents, ScheduleBackgroundEvent, ScheduleHeader, DayView, MobileMonthView, MonthView, WeekView, YearView, Schedule, ResourcesDayView, ResourcesWeekView, ResourcesMonthView, ResourcesSchedule } from '@mantine/schedule';
 import { DatesProvider, Day, PickerControl, CalendarHeader, Month, MonthsList, QuartersList, YearsList, MiniCalendar, Calendar, DatePicker, WeekPicker, MonthPicker, QuarterPicker, YearPicker, TimeValue, TimeInput, TimeGrid, TimePicker, MaskedDateInput, DatePickerInput, MonthPickerInput, QuarterPickerInput, YearPickerInput, WeekPickerInput, DateInput, InlineDateTimePicker, DateTimePicker } from '@mantine/dates';
 import { CodeHighlight, InlineCodeHighlight, CodeHighlightTabs, Diff, JsonViewer } from '@mantine/code-highlight';
 import { EmojiPicker, EmojiPickerInput } from '@mantine/emoji';
@@ -12,6 +13,13 @@ import { Carousel } from '@mantine/carousel';
 
 const folders = [{ value: 'branch', label: 'Animals', children: [{ value: 'leaf', label: 'Lynx' }, { value: 'second', label: 'Owl' }] }];
 const emojis={categories:[{id:"nature",label:"Nature",emojis:["cat","dog"]}],emojis:{cat:{id:"cat",emoji:"🐈",name:"Cat",keywords:["feline"]},dog:{id:"dog",emoji:"🐕",name:"Dog",keywords:["hound"]}}};
+const scheduleDay='2024-02-14';
+const appointments=[
+  {id:'a',title:'Review',color:'blue',start:'2024-02-14 10:00:00',end:'2024-02-14 11:30:00',resourceId:'1'},
+  {id:'b',title:'Design',color:'green',start:'2024-02-14 10:30:00',end:'2024-02-14 11:45:00',resourceId:'1'},
+  {id:'c',title:'Workshop',color:'red',start:'2024-02-14 00:00:00',end:'2024-02-15 00:00:00',resourceId:'2'},
+  {id:'d',title:'Busy',color:'blue',start:'2024-02-14 10:00:00',end:'2024-02-14 11:30:00',display:'background',resourceId:'2'},
+];
 const data = [
   { value: 'a', label: 'Folder', children: [{ value: 'b', label: 'First' }, { value: 'c', label: 'Second' }] },
   { value: 'd', label: 'Other' },
@@ -177,6 +185,14 @@ export function reference(element, scheme) {
       <div><MaskedDateInput name="bounds" defaultValue="2024-01-02" minDate="2024-01-01" maxDate="2024-02-29" dateSeparator="." withDropdown={false}/></div>
       <div><DatePickerInput label="Range" name="readonly-range" readOnly clearable defaultValue={["2024-06-02","2024-06-07"]} type="range" labelSeparator="to"/></div>
       <div><WeekPickerInput label="Week" name="weekly" firstDayOfWeek={0} defaultValue="2024-06-02"/></div>
+      <div><ScheduleEvent event={appointments[0]} withResize/></div>
+      <div><ScheduleEvent event={{...appointments[1],variant:"filled"}} autoSize nowrap size="md" hanging="end" radius="md"/></div>
+      <div><ScheduleBackgroundEvent event={appointments[3]} interactive/></div>
+      <div><MoreEvents events={appointments.slice(0,3)} moreEventsCount={2}/></div>
+      <div><ScheduleHeader><ScheduleHeader.Previous/><ScheduleHeader.Today/><ScheduleHeader.Next/></ScheduleHeader></div>
+      <div><ScheduleHeader.ViewSelect value="week"/></div>
+      <div><ScheduleHeader.MonthYearSelect yearValue={2024} monthValue={1} startYear={2022} endYear={2026}/></div>
+      <div><div style={{height:120,position:"relative"}}><CurrentTimeIndicator getCurrentTime={()=>"2024-02-14 11:30:00"}/></div></div>
     </M.MantineProvider>
   ));
 }

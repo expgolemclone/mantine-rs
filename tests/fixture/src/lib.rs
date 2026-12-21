@@ -23,6 +23,16 @@ fn Examples() -> impl IntoView {
         ColorScheme::Light
     };
     let drawer = RwSignal::new(false);
+    let schedule_day = date(2024, 2, 14);
+    let at = move |t: &str| schedule_day.and_time(parse_time(t).unwrap());
+    let appointments = vec![
+        ScheduleEventData::new("a", "Review", at("10:00"), at("11:30"), "blue").resource("1"),
+        ScheduleEventData::new("b", "Design", at("10:30"), at("11:45"), "green").resource("1"),
+        ScheduleEventData::all_day("c", "Workshop", schedule_day, "red").resource("2"),
+        ScheduleEventData::new("d", "Busy", at("10:00"), at("11:30"), "blue")
+            .background()
+            .resource("2"),
+    ];
     let gallery = create_lightbox();
     let picture = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==";
     let emojis = || {
@@ -218,6 +228,14 @@ fn Examples() -> impl IntoView {
                 <div><MaskedDateInput name="bounds" default_value="2024-01-02" min_date=date(2024,1,1) max_date=date(2024,2,29) date_separator="." with_dropdown=false/></div>
                 <div><DatePickerInput label="Range" name="readonly-range" readonly=true clearable=true default_value=[date(2024,6,2),date(2024,6,7)] kind="range" label_separator="to"/></div>
                 <div><WeekPickerInput label="Week" name="weekly" first_day_of_week=0 default_value=date(2024,6,2)/></div>
+                <div><ScheduleEvent event=appointments[0].clone() with_resize=true/></div>
+                <div><ScheduleEvent event=appointments[1].clone().variant("filled") auto_size=true nowrap=true size="md" hanging="end" radius="md"/></div>
+                <div><ScheduleBackgroundEvent event=appointments[3].clone() interactive=true/></div>
+                <div><MoreEvents events=appointments[..3].to_vec() more_events_count=2/></div>
+                <div><ScheduleHeader><ScheduleHeaderPrevious/><ScheduleHeaderToday/><ScheduleHeaderNext/></ScheduleHeader></div>
+                <div><ScheduleHeaderViewSelect value=ScheduleViewLevel::Week/></div>
+                <div><ScheduleHeaderMonthYearSelect default_date=schedule_day start_year=2022 end_year=2026/></div>
+                <div><div style="height:120px;position:relative"><CurrentTimeIndicator get_current_time=Some(Callback::new(move|_|schedule_day.and_hms_opt(11,30,0).unwrap()))/></div></div>
             </main>
             <aside id="actions">
                 <button id="gallery-open" on:click=move|_|gallery.open(vec![

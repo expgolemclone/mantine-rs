@@ -621,6 +621,7 @@ pub fn JsonInput(
 #[component]
 pub fn NativeSelect(
     data: Vec<Choice>,
+    #[prop(optional, into)] aria_label: String,
     #[prop(optional, into)] id: Option<String>,
     #[prop(optional, into)] name: String,
     #[prop(optional)] value: Option<RwSignal<String>>,
@@ -663,7 +664,7 @@ pub fn NativeSelect(
         let children=group.iter().map(|v|view!{<option value=v.value.clone() disabled=v.disabled>{v.label.clone()}</option>}).collect_view();
         if let Some(label)=&group[0].group{view!{<optgroup label=label.clone()>{children}</optgroup>}.into_any()}else{children.into_any()}
     }).collect_view();
-    let select = view! {<select id=field.id.clone() name=opt(name) class=field.class("input",css::INPUT) data-variant=field.variant.clone()
+    let select = view! {<select id=field.id.clone() name=opt(name) aria-label=opt(aria_label) class=field.class("input",css::INPUT) data-variant=field.variant.clone()
     aria-invalid=move||flag(!error.with(String::is_empty)) aria-describedby=field.described()
     disabled=move||disabled.get() required=required prop:value=move||value.get() on:change=move|ev|{
         let next=event_target_value(&ev);
