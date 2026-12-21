@@ -1,10 +1,9 @@
 .progress-card-colored-card {
-  background-color: var(--mantine-color-blue-filled);
+  background-color: var(--mantine-color-blue-8);
 }
 
 .progress-card-colored-title {
-  color: var(--mantine-color-white);
-  opacity: 0.65;
+  color: var(--mantine-color-blue-0);
 }
 
 .progress-card-colored-stats {
@@ -16,5 +15,5 @@
 }
 
 .progress-card-colored-progress-track {
-  background-color: var(--mantine-color-blue-3);
+  background-color: var(--mantine-color-blue-6);
 }

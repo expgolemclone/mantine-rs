@@ -6,9 +6,9 @@
 
 .gradient-segmented-control-indicator {
   background-image: linear-gradient(
-    to right,
-    var(--mantine-color-pink-filled),
-    var(--mantine-color-orange-filled)
+    to right in srgb,
+    var(--mantine-color-pink-8),
+    color-mix(in srgb, var(--mantine-color-orange-9) 95%, var(--mantine-color-black))
   );
 }
 
