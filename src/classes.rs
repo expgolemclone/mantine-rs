@@ -276,13 +276,13 @@ pub mod input {
     pub const INPUT: &str = "m_8fb7ebe7 mantine-Input-input";
     pub const BOTTOM_SECTION: &str = "m_93f4ed57 mantine-Input-bottomSection";
     pub const SECTION: &str = "m_82577fc2 mantine-Input-section";
-    pub const PLACEHOLDER: &str = "m_88bacfd0 mantine-Input-placeholder";
-    pub const ROOT: &str = "m_46b77525 mantine-Input-root";
-    pub const LABEL: &str = "m_8fdc1311 mantine-Input-label";
-    pub const REQUIRED: &str = "m_78a94662 mantine-Input-required";
-    pub const ERROR: &str = "m_8f816625 mantine-Input-error";
-    pub const SUCCESS: &str = "m_9d9d40e0 mantine-Input-success";
-    pub const DESCRIPTION: &str = "m_fe47ce59 mantine-Input-description";
+    pub const PLACEHOLDER: &str = "m_88bacfd0 mantine-InputPlaceholder-placeholder";
+    pub const ROOT: &str = "m_46b77525 mantine-InputWrapper-root";
+    pub const LABEL: &str = "m_8fdc1311 mantine-InputWrapper-label";
+    pub const REQUIRED: &str = "m_78a94662 mantine-InputWrapper-required";
+    pub const ERROR: &str = "m_8f816625 mantine-InputWrapper-error";
+    pub const SUCCESS: &str = "m_9d9d40e0 mantine-InputWrapper-success";
+    pub const DESCRIPTION: &str = "m_fe47ce59 mantine-InputWrapper-description";
 }
 pub mod kbd {
     pub const ROOT: &str = "m_dc6f14e2 mantine-Kbd-root";

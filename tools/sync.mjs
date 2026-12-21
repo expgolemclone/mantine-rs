@@ -37,6 +37,11 @@ const componentNames = {
   Avatar: { group: 'AvatarGroup' },
   Button: { group: 'ButtonGroup', groupSection: 'ButtonGroupSection' },
   Combobox: { chevron: 'ComboboxChevron' },
+  Input: {
+    placeholder: 'InputPlaceholder',
+    root: 'InputWrapper', label: 'InputWrapper', required: 'InputWrapper',
+    error: 'InputWrapper', success: 'InputWrapper', description: 'InputWrapper',
+  },
   Table: { scrollContainer: 'TableScrollContainer', scrollContainerInner: 'TableScrollContainer' },
 };
 for (const pkg of packages) {

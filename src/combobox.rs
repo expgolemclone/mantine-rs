@@ -386,10 +386,11 @@ pub fn PillsInput(
         description,
         error,
         disabled,
-        styles,
+        styles: styles.resolve("PillsInput"),
         ..Default::default()
     };
-    let input = view! {<div class=field.class("input",c::input::INPUT) data-variant=field.variant.clone() data-no-overflow="true"
+    let input = view! {<div class=field.class("input",c::input::INPUT) style=field.styles.css("input","")
+        data-variant=field.variant.clone() data-no-overflow="true"
         data-disabled=move||flag(disabled.get()) data-error=move||flag(!error.with(String::is_empty))>
         <Provider value=field.id.clone()>{children()}</Provider>
     </div>};
@@ -722,10 +723,10 @@ impl Pick {
             }
             dismiss();
         };
-        let class = if many {
-            field.class("inputField", c::pills_input::FIELD)
+        let (part, base) = if many {
+            ("inputField", c::pills_input::FIELD)
         } else {
-            field.class("input", c::input::INPUT)
+            ("input", c::input::INPUT)
         };
         let text = move || {
             if editable && opened.get() && !auto {
@@ -747,7 +748,8 @@ impl Pick {
             attr::aria_describedby(field.described()),
             attr::aria_invalid(move || flag(!error.with(String::is_empty))),
         );
-        let control = view! {<input type="text" id=field.id.clone() class=class node_ref=input autocomplete="off" name=auto.then(||name.clone())
+        let control = view! {<input type="text" id=field.id.clone() class=field.class(part,base) style=field.styles.css(part,"")
+        node_ref=input autocomplete="off" name=auto.then(||name.clone())
         disabled=move||disabled.get() data-disabled=move||flag(disabled.get()) data-error=move||flag(!error.with(String::is_empty))
         data-variant=(!many).then(||field.variant.clone()) data-pointer=flag(many&&!editable)
         inputmode=(!editable).then_some("none") data-type=many.then_some(if editable{"visible"}else{"hidden"})
@@ -770,14 +772,15 @@ impl Pick {
                     on_remove=remove>{title}</Pill>}
             }).collect_view()
             };
-            view!{<div id=target class=field.class("input",c::input::INPUT) data-variant=field.variant.clone()
+            view!{<div id=target class=field.class("input",c::input::INPUT) style=field.styles.css("input","")
+                data-variant=field.variant.clone() data-error=move||flag(!error.with(String::is_empty))
                 data-disabled=move||flag(disabled.get()) data-no-overflow="true"
                 on:click=move|_|{
                     if locked(){return}
                     if let Some(el)=input.get_untracked(){let _=el.focus();}
                     if editable{store.open();}else{toggle();}
                 }>
-                <div class=field.class("pillsList",c::pill::GROUP) style:--pg-gap=size_var("pg-gap",&size) data-size=size.clone()>
+                <div class=field.class("pillsList",c::pill::GROUP) style=field.styles.css("pillsList","") style:--pg-gap=size_var("pg-gap",&size) data-size=size.clone()>
                     {pills}{control}
                 </div>
             </div>}.into_any()
@@ -792,14 +795,14 @@ impl Pick {
             Some((move||if !binding.empty()&&!locked(){
                 view!{<CloseButton size=size.clone() attr:aria-label=clear_label.clone()
                     on:mousedown=move|e|e.prevent_default() on:click=move|_|{binding.update(None,true);dismiss();}/>}.into_any()
-            }else if show_arrow{view!{<ComboboxChevron size=size.clone()/>}.into_any()}else{().into_any()}).into_any())
+            }else if show_arrow{view!{<ComboboxChevron size=size.clone() error/>}.into_any()}else{().into_any()}).into_any())
         } else if show_arrow {
             set(
                 field.styles.styles.entry("wrapper".into()).or_default(),
                 "--input-right-section-pointer-events",
                 "none",
             );
-            Some(view! {<ComboboxChevron size=size.clone()/>}.into_any())
+            Some(view! {<ComboboxChevron size=size.clone() error/>}.into_any())
         } else {
             None
         };

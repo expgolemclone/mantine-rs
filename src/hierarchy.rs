@@ -550,6 +550,7 @@ impl Options {
             open_on_focus,
         } = config;
         let disabled = field.disabled;
+        let error = field.error;
         let locked = move || disabled.get_untracked() || readonly.get_untracked();
         let multi = matches!(b.mode, PickMode::Multiple { .. });
         let cascade = matches!(b.mode, PickMode::Path { .. });
@@ -578,13 +579,15 @@ impl Options {
                 b.text(false)
             }
         };
-        let class = if multi {
-            field.class("inputField", c::pills_input::FIELD)
+        let (part, base) = if multi {
+            ("inputField", c::pills_input::FIELD)
         } else {
-            field.class("input", c::input::INPUT)
+            ("input", c::input::INPUT)
         };
         let control = view! {
-            <input id=field.id.clone() node_ref=input role="combobox" class=class data-variant=field.variant.clone()
+            <input id=field.id.clone() node_ref=input role="combobox" class=field.class(part,base) style=field.styles.css(part,"")
+                data-variant=field.variant.clone() aria-invalid=move||flag(!error.with(String::is_empty))
+                data-error=move||flag(!error.with(String::is_empty))
                 autocomplete="off" inputmode=(!searchable).then_some("none") aria-haspopup="listbox"
                 aria-controls=store.list_id() aria-expanded=move||opened.get().to_string() aria-activedescendant=move||store.selected.get()
                 aria-describedby=field.described() aria-required=flag(field.required) disabled=move||disabled.get()
@@ -602,9 +605,10 @@ impl Options {
                 Some(view!{<Pill disabled on_remove=Callback::new(move|_|if !locked(){b.choose(i);})>{b.item(i).label}</Pill>})
             }).collect_view()
             };
-            view!{<div class=field.class("input",c::input::INPUT) data-variant=field.variant.clone() data-no-overflow="true"
+            view!{<div class=field.class("input",c::input::INPUT) style=field.styles.css("input","") data-variant=field.variant.clone()
+                data-no-overflow="true" data-disabled=move||flag(disabled.get()) data-error=move||flag(!error.with(String::is_empty))
                 on:click=move|_|{if let Some(el)=input.get_untracked(){let _=el.focus();}open();}>
-                <div class=field.class("pillsList",c::pill::GROUP) style:--pg-gap=size_var("pg-gap",&size)>{pills}{control}</div></div>}.into_any()
+                <div class=field.class("pillsList",c::pill::GROUP) style=field.styles.css("pillsList","") style:--pg-gap=size_var("pg-gap",&size)>{pills}{control}</div></div>}.into_any()
         } else {
             control.into_any()
         };
@@ -618,7 +622,7 @@ impl Options {
         let arrow_size = size.clone();
         let right=(move||if clearable&&!b.text(true).is_empty()&&!disabled.get()&&!readonly.get(){
             view!{<CloseButton attr:aria-label="Clear" on:mousedown=move|ev|ev.prevent_default() on:click=move|_|b.clear()/>}.into_any()
-        }else{view!{<ComboboxChevron size=arrow_size.clone()/>}.into_any()}).into_any();
+        }else{view!{<ComboboxChevron size=arrow_size.clone() error/>}.into_any()}).into_any();
         let control = field.wrap(control, None, Some(right), multi, !searchable);
         let class = join(&[cb::OPTIONS, if cascade { "" } else { ts::OPTIONS_WRAPPER }]);
         let label = field.label.clone();

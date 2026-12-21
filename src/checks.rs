@@ -1,10 +1,10 @@
 use crate::{
     UnstyledButton,
     classes::{self as c, inline_input as ii},
-    input::{Choice, Field},
+    input::{Choice, Field, message_style},
     theme::*,
 };
-use leptos::{context::Provider, prelude::*};
+use leptos::{context::Provider, either::Either, prelude::*};
 
 #[component]
 pub fn Fieldset(
@@ -213,10 +213,13 @@ fn binding(
 
 pub(crate) fn checkmark(class: String, indeterminate: Signal<bool>) -> AnyView {
     let style = class.is_empty().then_some("width:60%;height:60%");
-    view!{<svg viewBox="0 0 10 7" fill="none" aria-hidden="true" class=class style=style>
-        <path d=move||if indeterminate.get(){"M0 3.5a1 1 0 0 1 1-1h8a1 1 0 0 1 0 2H1a1 1 0 0 1-1-1z"}
-            else{"M4 4.586L1.707 2.293A1 1 0 1 0 .293 3.707l3 3a.997.997 0 0 0 1.414 0l5-5A1 1 0 1 0 8.293.293L4 4.586z"}
-            fill="currentColor" fill-rule="evenodd" clip-rule="evenodd"/>
+    view!{<svg viewBox=move||if indeterminate.get(){"0 0 32 6"}else{"0 0 10 7"} fill="none" aria-hidden="true" class=class style=style>
+        {move||if indeterminate.get(){
+            Either::Left(view!{<rect width="32" height="6" fill="currentColor" rx="3"/>})
+        }else{
+            Either::Right(view!{<path d="M4 4.586L1.707 2.293A1 1 0 1 0 .293 3.707l3 3a.997.997 0 0 0 1.414 0l5-5A1 1 0 1 0 8.293.293L4 4.586z"
+                fill="currentColor" fill-rule="evenodd" clip-rule="evenodd"/>})
+        }}
     </svg>}.into_any()
 }
 #[component]
@@ -402,8 +405,9 @@ impl Inline {
                 },
             ]))
         };
+        let input_part = if kind == "radio" { "radio" } else { "input" };
         let input_class = class(
-            if kind == "radio" { "radio" } else { "input" },
+            input_part,
             &join(&[
                 if kind == "switch" {
                     ""
@@ -414,7 +418,7 @@ impl Inline {
                 base,
             ]),
         );
-        let input = view! {<input class=input_class type=if kind=="radio"{"radio"}else{"checkbox"}
+        let input = view! {<input class=input_class style=styles.css(input_part,"") type=if kind=="radio"{"radio"}else{"checkbox"}
             id=id.clone() role=(kind=="switch").then_some("switch") aria-label=opt(aria_label) aria-describedby=described
             data-with-error-styles=flag(kind!="switch") data-error=error_flag
             data-indeterminate=move||flag(indeterminate.get()) prop:indeterminate=move||indeterminate.get()
@@ -424,26 +428,29 @@ impl Inline {
             on:change=move|ev|{change.run(event_target_checked(&ev));}
         />};
         let label_class = class("label", ii::LABEL);
+        let label_style = styles.css("label", "");
         let msg = class("error", &join(&[ii::ERROR, c::input::ERROR]));
-        let text = view! {<div class=class("labelWrapper",ii::LABEL_WRAPPER) data-disabled=disabled_flag>
+        let error_style = message_style(&styles, "error", &size);
+        let text = view! {<div class=class("labelWrapper",ii::LABEL_WRAPPER) style=styles.css("labelWrapper","") data-disabled=disabled_flag>
             {opt(label).map(|text|if kind=="switch"{
-                view!{<span class=label_class data-disabled=disabled_flag>{text}</span>}.into_any()
+                view!{<span class=label_class style=label_style data-disabled=disabled_flag>{text}</span>}.into_any()
             }else{
-                view!{<label class=label_class for=id.clone() data-disabled=disabled_flag>{text}</label>}.into_any()
+                view!{<label class=label_class style=label_style for=id.clone() data-disabled=disabled_flag>{text}</label>}.into_any()
             })}
-            {desc_id.map(|id|view!{<p class=class("description",&join(&[ii::DESCRIPTION,c::input::DESCRIPTION])) id=id>{description}</p>})}
-            {move||opt(error.get()).map(|v|view!{<p class=msg.clone() id=error_id.clone()>{v}</p>})}
+            {desc_id.map(|id|view!{<p class=class("description",&join(&[ii::DESCRIPTION,c::input::DESCRIPTION])) id=id
+                style=message_style(&styles,"description",&size)>{description}</p>})}
+            {move||opt(error.get()).map(|v|view!{<p class=msg.clone() id=error_id.clone() style=error_style.clone()>{v}</p>})}
         </div>};
         let body = if kind == "switch" {
             let no_labels = on_label.is_empty() && off_label.is_empty();
-            view!{<label class=class("body",ii::BODY) for=id>
+            view!{<label class=class("body",ii::BODY) style=styles.css("body","") for=id>
                 {input}
-                <span class=class("track",sw::TRACK) data-label-position=position.clone() data-without-labels=flag(no_labels)
+                <span class=class("track",sw::TRACK) style=styles.css("track","") data-label-position=position.clone() data-without-labels=flag(no_labels)
                     aria-hidden="true" data-disabled=disabled_flag>
-                    <span class=class("thumb",sw::THUMB) data-reduce-motion="true" data-with-thumb-indicator="true">
+                    <span class=class("thumb",sw::THUMB) style=styles.css("thumb","") data-reduce-motion="true" data-with-thumb-indicator="true">
                         {icon.map(|i|i.run())}
                     </span>
-                    <span class=class("trackLabel",sw::TRACK_LABEL)>{move||if checked.get(){on_label.clone()}else{off_label.clone()}}</span>
+                    <span class=class("trackLabel",sw::TRACK_LABEL) style=styles.css("trackLabel","")>{move||if checked.get(){on_label.clone()}else{off_label.clone()}}</span>
                 </span>
                 {text}
             </label>}.into_any()
@@ -455,8 +462,8 @@ impl Inline {
                     radio_icon(class("icon", r::ICON))
                 }
             });
-            view!{<div class=class("body",ii::BODY)>
-                <div class=class("inner",inner) data-label-position=position.clone()>{input}{icon}</div>
+            view!{<div class=class("body",ii::BODY) style=styles.css("body","")>
+                <div class=class("inner",inner) style=styles.css("inner","") data-label-position=position.clone()>{input}{icon}</div>
                 {text}
             </div>}.into_any()
         };

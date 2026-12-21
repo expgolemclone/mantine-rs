@@ -99,23 +99,26 @@ impl RightSection {
     }
 }
 
+pub(crate) fn message_style(styles: &Styles, part: &str, size: &str) -> String {
+    let mut vars = String::new();
+    if !size.is_empty() {
+        set(
+            &mut vars,
+            &format!("--input-{part}-size"),
+            &format!("calc({} - {})", font_size(size), rem(2.)),
+        );
+    }
+    styles.css(part, &vars)
+}
+
 impl Field {
     pub fn class(&self, part: &str, base: &str) -> String {
-        let wrapper = matches!(
-            part,
-            "root" | "label" | "required" | "description" | "error" | "success"
-        );
-        let start = if wrapper {
-            base.replace("mantine-Input-", "mantine-InputWrapper-")
-        } else {
-            base.to_string()
-        };
         let static_class = if matches!(self.name, "Input" | "InputWrapper") {
             String::new()
         } else {
             format!("mantine-{}-{part}", self.name)
         };
-        self.styles.classes(part, &join(&[&start, &static_class]))
+        self.styles.classes(part, &join(&[base, &static_class]))
     }
     pub fn described(&self) -> impl Fn() -> Option<String> + Send + Sync + 'static {
         let id = self.id.clone();
@@ -147,7 +150,6 @@ impl Field {
         let desc = self.description.clone();
         let id = &self.id;
         let fz = font_size(&size);
-        let small = format!("calc({fz} - {})", rem(2.));
         let mut root_vars = String::new();
         let extra = if self.name == "PasswordInput" {
             set(
@@ -166,9 +168,7 @@ impl Field {
         };
         let msg = |part: &'static str, base: &'static str, signal: Signal<String>| {
             let mid = format!("{id}-{part}");
-            let style = self
-                .styles
-                .css(part, &format!("--input-{part}-size:{small};"));
+            let style = message_style(&self.styles, part, &size);
             let class = self.class(part, base);
             let size = size.clone();
             move || {
@@ -193,7 +193,7 @@ impl Field {
                 })}
                 {(!desc.is_empty()).then(||view!{
                     <p class=self.class("description",css::DESCRIPTION) id=format!("{id}-description")
-                        style=self.styles.css("description",&format!("--input-description-size:{small}")) data-size=size.clone()>{desc}</p>
+                        style=message_style(&self.styles,"description",&size) data-size=size.clone()>{desc}</p>
                 })}
                 {content}
                 {error_text}
@@ -242,6 +242,8 @@ impl Field {
         }
         if self.name == "Input" {
             set(&mut vars, "--input-left-section-pointer-events", "none");
+        }
+        if matches!(self.name, "Input" | "NativeSelect") {
             set(&mut vars, "--input-right-section-pointer-events", "none");
         }
         let left_on = flag(left.is_some());
@@ -326,9 +328,11 @@ pub fn InputBase(
         radius,
         disabled,
         required,
-        styles,
+        styles: styles.resolve("InputBase"),
     };
-    let input = view! {<div id=field.id.clone() class=field.class("input",css::INPUT) data-variant=field.variant.clone() data-disabled=move||flag(disabled.get())>{children()}</div>};
+    let input = view! {<div id=field.id.clone() class=field.class("input",css::INPUT)
+    style=field.styles.css("input","") data-variant=field.variant.clone() data-disabled=move||flag(disabled.get())
+    data-error=move||flag(!error.with(String::is_empty))>{children()}</div>};
     field.wrap(
         input.into_any(),
         left_section.map(ViewFnOnce::run),
@@ -765,9 +769,7 @@ pub fn NativeSelect(
         radius,
         disabled,
         required,
-        styles: styles
-            .resolve("NativeSelect")
-            .style("wrapper", "--input-right-section-pointer-events:none"),
+        styles: styles.resolve("NativeSelect"),
         ..Field::default()
     };
     let value = value.unwrap_or_else(|| {
@@ -782,26 +784,33 @@ pub fn NativeSelect(
         let children=group.iter().map(|v|view!{<option value=v.value.clone() disabled=v.disabled>{v.label.clone()}</option>}).collect_view();
         if let Some(label)=&group[0].group{view!{<optgroup label=label.clone()>{children}</optgroup>}.into_any()}else{children.into_any()}
     }).collect_view();
-    let select = view! {<select id=field.id.clone() name=opt(name) aria-label=opt(aria_label) class=field.class("input",css::INPUT) data-variant=field.variant.clone()
+    let select = view! {<select id=field.id.clone() name=opt(name) aria-label=opt(aria_label) class=field.class("input",css::INPUT)
+    style=field.styles.css("input","") data-variant=field.variant.clone()
     aria-invalid=move||flag(!error.with(String::is_empty)) aria-describedby=field.described()
     disabled=move||disabled.get() required=required prop:value=move||value.get() on:change=move|ev|{
         let next=event_target_value(&ev);
         value.set(next.clone());
         if let Some(f)=on_change{f.run(next);}
     }>{options}</select>};
-    let end = view! {<ComboboxChevron size=field.size.clone()/>};
+    let end = view! {<ComboboxChevron size=field.size.clone() error/>};
     field.wrap(select.into_any(), None, Some(end.into_any()), false, true)
 }
 
 const CHEVRON_PATH: &str = "M4.93179 5.43179C4.75605 5.60753 4.75605 5.89245 4.93179 6.06819C5.10753 6.24392 5.39245 6.24392 5.56819 6.06819L7.49999 4.13638L9.43179 6.06819C9.60753 6.24392 9.89245 6.24392 10.0682 6.06819C10.2439 5.89245 10.2439 5.60753 10.0682 5.43179L7.81819 3.18179C7.73379 3.0974 7.61933 3.04999 7.49999 3.04999C7.38064 3.04999 7.26618 3.0974 7.18179 3.18179L4.93179 5.43179ZM10.0682 9.56819C10.2439 9.39245 10.2439 9.10753 10.0682 8.93179C9.89245 8.75606 9.60753 8.75606 9.43179 8.93179L7.49999 10.8636L5.56819 8.93179C5.39245 8.75606 5.10753 8.75606 4.93179 8.93179C4.75605 9.10753 4.75605 9.39245 4.93179 9.56819L7.18179 11.8182C7.35753 11.9939 7.64245 11.9939 7.81819 11.8182L10.0682 9.56819Z";
 
 #[component]
-pub fn ComboboxChevron(#[prop(default="sm".into(),into)] size: String) -> impl IntoView {
+pub fn ComboboxChevron(
+    #[prop(default="sm".into(),into)] size: String,
+    #[prop(optional, into)] error: Signal<String>,
+    #[prop(optional)] styles: Styles,
+) -> impl IntoView {
+    let styles = styles.resolve("ComboboxChevron");
     let style = format!(
         "--combobox-chevron-size:{}",
         size_var("combobox-chevron-size", &size)
     );
-    view! {<svg class=crate::classes::combobox::CHEVRON data-combobox-chevron="true" style=style data-size=size
+    view! {<svg class=styles.classes("chevron",crate::classes::combobox::CHEVRON) data-combobox-chevron="true"
+        data-error=move||opt(error.get()) style=styles.css("chevron",&style) data-size=size
         viewBox="0 0 15 15" fill="none" aria-hidden="true">
         <path d=CHEVRON_PATH fill="currentColor" fill-rule="evenodd" clip-rule="evenodd"/>
     </svg>}
@@ -836,8 +845,7 @@ macro_rules! input_message {
             children:Children,
         )->impl IntoView{
             let field=Field{styles,..Default::default()};
-            let vars=if size.is_empty(){String::new()}else{format!("--input-{}-size:calc({} - {});",$part,font_size(&size),rem(2.))};
-            view!{<p class=field.class($part,css::$class) style=field.styles.css($part,&vars) data-size=opt(size)>{children()}</p>}
+            view!{<p class=field.class($part,css::$class) style=message_style(&field.styles,$part,&size) data-size=opt(size)>{children()}</p>}
         }
     }
 }
@@ -847,7 +855,7 @@ input_message!(InputSuccess, "success", SUCCESS);
 
 #[component]
 pub fn InputPlaceholder(#[prop(optional)] styles: Styles, children: Children) -> impl IntoView {
-    view! {<span class=styles.classes("placeholder",&css::PLACEHOLDER.replace("mantine-Input-","mantine-InputPlaceholder-"))
+    view! {<span class=styles.classes("placeholder",css::PLACEHOLDER)
     style=styles.css("placeholder","")>{children()}</span>}
 }
 
