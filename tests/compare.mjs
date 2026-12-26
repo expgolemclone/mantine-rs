@@ -106,10 +106,26 @@ async function compare() {
   await tick();
   measureBoth();
   const key = (el, key) => el.dispatchEvent(new KeyboardEvent('keydown', {
-    key, code: key, bubbles: true, cancelable: true,
+    key, code: key === ' ' ? 'Space' : key, bubbles: true, cancelable: true,
   }));
   const expect = (condition, message) => { if (!condition) errors.push('Rust: ' + message); };
   const find = selector => rust.querySelector(selector);
+  const passwordVisibility = async root => {
+    const password = root.querySelector('.mantine-PasswordInput-innerInput');
+    const toggle = root.querySelector('.mantine-PasswordInput-visibilityToggle');
+    password.focus();
+    const states = [];
+    for (const event of [new MouseEvent('mousedown', { bubbles: true, cancelable: true }),
+      new MouseEvent('click', { bubbles: true }), 'Enter', ' ', new Event('touchend', { bubbles: true, cancelable: true })]) {
+      if (typeof event === 'string') key(toggle, event);
+      else toggle.dispatchEvent(event);
+      await tick();
+      states.push([password.type, toggle.ariaPressed, document.activeElement === password]);
+    }
+    password.blur();
+    return JSON.stringify(states);
+  };
+  expect(await passwordVisibility(react) === await passwordVisibility(rust), 'password toggle timing and focus');
   const choice = find('.mantine-Select-input');
   choice.click();
   await tick();
@@ -124,17 +140,95 @@ async function compare() {
   choice.click();
   await tick();
   expect(choice.ariaExpanded === 'false', 'second click closes Select');
+  const listFor = input => document.getElementById(input.getAttribute('aria-controls'));
+  const highlighted = input => document.getElementById(input.getAttribute('aria-activedescendant'))?.textContent;
+  key(choice, 'ArrowUp');
+  await tick();
+  expect(highlighted(choice) === 'A', 'opening Select with arrows highlights the current value');
+  key(choice, ' ');
+  await tick();
+  expect(choice.ariaExpanded === 'false' && choice.value === 'A', 'space closes Select without submitting');
+  choice.blur();
+  const typeText = (input, value) => {
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value').set.call(input, value);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  const citySelection = async root => {
+    const city = root.querySelector('input[name=city]').previousElementSibling.querySelector('input');
+    city.scrollIntoView({ block: 'center' });
+    city.focus();
+    await tick();
+    const list = listFor(city);
+    const panel = list.parentElement;
+    const option = list.querySelector('[role=option]');
+    const initial = [city.value, list.querySelectorAll('[role=option]').length,
+      list.querySelectorAll('[role=group]').length, getComputedStyle(option).padding,
+      Math.round(option.getBoundingClientRect().width), Math.round(panel.getBoundingClientRect().height),
+      Math.round(panel.getBoundingClientRect().top - city.getBoundingClientRect().bottom)];
+    key(city, 'ArrowDown');
+    await tick();
+    const next = [highlighted(city), Math.round(list.querySelector('[data-scrollarea-viewport]').scrollTop)];
+    typeText(city, 'pa');
+    await tick();
+    const filtered = listFor(city).textContent;
+    city.blur();
+    await tick();
+    const restored = city.value;
+    city.focus();
+    await tick();
+    city.closest('.mantine-Select-wrapper').querySelector('button').click();
+    await tick();
+    const cleared = [city.value, city.ariaExpanded, root.querySelector('input[name=city]').value];
+    city.blur();
+    return [initial, next, filtered, restored, cleared];
+  };
+  const referenceCity = await citySelection(react);
+  const rustCity = await citySelection(rust);
+  expect(JSON.stringify(referenceCity) === JSON.stringify(rustCity),
+    `searchable Select: ${JSON.stringify(referenceCity)} vs ${JSON.stringify(rustCity)}`);
+  const multi = find('.mantine-MultiSelect-inputField');
+  multi.focus();
+  key(multi, 'Backspace');
+  await tick();
+  expect(find('.mantine-MultiSelect-root .mantine-Pill-label')?.textContent === 'Baker', 'keep disabled pill');
+  multi.blur();
+  const auto = find('.mantine-Autocomplete-input');
+  auto.focus();
+  typeText(auto, 'ru');
+  await tick();
+  listFor(auto).querySelector('[role=option]').click();
+  await tick();
+  expect(auto.value === 'Rust', 'Autocomplete commits the option label');
+  auto.click();
+  await tick();
+  expect(listFor(auto)?.textContent === 'Rust', 'Autocomplete filters by its value when reopened');
+  typeText(auto, 'none');
+  await tick();
+  expect(!listFor(auto)?.getBoundingClientRect().height, 'hide empty suggestions without a message');
+  auto.blur();
+  const pasteInto=(el,text)=>{
+    const clipboardData=new DataTransfer();
+    clipboardData.setData('text/plain',text);
+    el.dispatchEvent(new ClipboardEvent('paste',{bubbles:true,cancelable:true,clipboardData}));
+  };
   const tags = find('.mantine-TagsInput-inputField');
   tags.focus();
-  tags.value = 'red,green,red,blue';
-  tags.dispatchEvent(new Event('input', {bubbles:true}));
+  typeText(tags, 're');
   await tick();
-  key(tags, 'Enter');
+  pasteInto(tags, 'd,green,RED,blue');
   await tick();
-  expect(rust.querySelectorAll('.mantine-TagsInput-root .mantine-Pill-root').length === 3, 'split tags and drop duplicates');
+  const tagValues = () => Array.from(rust.querySelectorAll('.mantine-TagsInput-root .mantine-Pill-label'), el => el.textContent);
+  expect(tags.value === '' && tagValues().join() === 'red,green,blue', 'paste complete tags and drop duplicates');
   key(tags, 'Backspace');
   await tick();
-  expect(rust.querySelectorAll('.mantine-TagsInput-root .mantine-Pill-root').length === 2, 'remove last tag');
+  expect(tagValues().join() === 'red,green', 'remove last tag');
+  typeText(tags, ' yellow ');
+  key(tags, ',');
+  await tick();
+  typeText(tags, 'orange');
+  key(tags, 'Enter');
+  await tick();
+  expect(tagValues().join() === 'red,green,yellow,orange' && !tags.value, 'commit tags by delimiter and Enter');
   tags.blur();
   key(find('[role=tab]'), 'ArrowRight');
   await tick();
@@ -157,10 +251,6 @@ async function compare() {
   expect(!find('.mantine-Switch-input').checked && find('.mantine-Switch-trackLabel').textContent === '0', 'toggle switch');
   expect(find('.mantine-SegmentedControl-label[data-active]')?.textContent === 'C', 'segment selection');
   expect(find('.mantine-Pagination-control[aria-current]')?.textContent === '4', 'page navigation');
-  const typeText = (input, value) => {
-    input.value = value;
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-  };
   const write = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
   for (const selector of ['[data-autosize-test] textarea', 'textarea[data-no-overflow]']) {
     const messages = [react, rust].map(root => root.querySelector(selector));
@@ -720,11 +810,6 @@ async function compare() {
   expect(timeGrid.every(el=>el.ariaPressed==='false'),'time grid deselect');
   const spinFields=root=>[...root.querySelectorAll('[data-spin]')];
   const spinValue=root=>root.querySelector('input[type=hidden]').value;
-  const pasteInto=(el,text)=>{
-    const clipboardData=new DataTransfer();
-    clipboardData.setData('text/plain',text);
-    el.dispatchEvent(new ClipboardEvent('paste',{bubbles:true,cancelable:true,clipboardData}));
-  };
   const [clock,clockSelect,duration]=rust.querySelectorAll('.mantine-TimePicker-input');
   const [hour,minute,second,meridiem]=spinFields(clock);
   expect(hour.value==='03' && meridiem.value==='PM' && spinValue(clock)==='15:34:22','12 hour fields with seconds');

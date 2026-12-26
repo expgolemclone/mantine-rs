@@ -630,7 +630,7 @@ impl Options {
         if cascade {
             store.set_dropdown_width("max-content");
         }
-        let popup = dropdown(store, position, height, &size, &styles, move || {
+        let popup = dropdown(store, position, height, &size, &styles, None, move || {
             let options = self.clone();
             view!{<div class=class.clone() id=store.list_id() role="listbox" aria-label=opt(label.clone()) aria-multiselectable=flag(multi)>
                 {move||if cascade{options.path()}else{options.tree()}}

@@ -1,8 +1,8 @@
 use crate::{
-    CloseButton, ComboboxChevron, Pill,
+    ComboboxChevron, InputClearSection, Pill, ScrollAreaAutosize,
     classes::{self as c, combobox as css},
     floating::{FLOAT_CSS, Floating},
-    input::{Choice, Field},
+    input::{Choice, Field, RightSection},
     theme::*,
 };
 use leptos::{context::Provider, prelude::*};
@@ -13,6 +13,8 @@ use web_sys::{HtmlElement, KeyboardEvent};
 pub struct ComboboxStore {
     pub opened: RwSignal<bool>,
     pub selected: RwSignal<Option<String>>,
+    // Pointer-opened Select navigates from the checked row without highlighting it.
+    active: StoredValue<Option<String>>,
     target: StoredValue<String>,
     list: StoredValue<String>,
     width: StoredValue<String>,
@@ -24,6 +26,7 @@ impl ComboboxStore {
         Self {
             opened: RwSignal::new(false),
             selected: RwSignal::new(None),
+            active: StoredValue::new(None),
             target: StoredValue::new(id("target")),
             list: StoredValue::new(id("options")),
             width: StoredValue::new("target".to_string()),
@@ -42,7 +45,7 @@ impl ComboboxStore {
     pub fn close(self) {
         if self.opened.get_untracked() {
             self.opened.set(false);
-            self.selected.set(None);
+            self.reset_selected_option();
             if let Some(f) = self.change {
                 f.run(false);
             }
@@ -74,6 +77,12 @@ impl ComboboxStore {
     }
     pub fn reset_selected_option(self) {
         self.selected.set(None);
+        self.active.set_value(None);
+    }
+    fn current(self) -> Option<String> {
+        self.selected
+            .get_untracked()
+            .or_else(|| self.active.get_value())
     }
     fn options(self) -> Vec<HtmlElement> {
         let Some(list) = document().get_element_by_id(&self.list_id()) else {
@@ -88,6 +97,9 @@ impl ComboboxStore {
     }
     fn highlight(self, el: &HtmlElement) {
         self.selected.set(Some(el.id()));
+        Self::scroll_to(el);
+    }
+    fn scroll_to(el: &HtmlElement) {
         let opts = web_sys::ScrollIntoViewOptions::new();
         opts.set_block(web_sys::ScrollLogicalPosition::Nearest);
         opts.set_inline(web_sys::ScrollLogicalPosition::Nearest);
@@ -114,7 +126,7 @@ impl ComboboxStore {
         if n == 0 {
             return;
         }
-        let current = self.selected.get_untracked();
+        let current = self.current();
         let index = nodes
             .iter()
             .position(|o| current.as_ref() == Some(&o.id()))
@@ -135,8 +147,7 @@ impl ComboboxStore {
     }
     pub fn click_selected_option(self) -> bool {
         if let Some(el) = self
-            .selected
-            .get_untracked()
+            .current()
             .and_then(|id| document().get_element_by_id(&id))
             && !el.has_attribute("data-combobox-disabled")
         {
@@ -158,7 +169,11 @@ impl ComboboxStore {
                 let delta = if key == "ArrowUp" { -1 } else { 1 };
                 queue_microtask(move || {
                     if self.opened.try_get_untracked() == Some(true) {
-                        self.advance(delta);
+                        if open {
+                            self.advance(delta);
+                        } else {
+                            self.select_active_option();
+                        }
                     }
                 });
             }
@@ -172,11 +187,10 @@ impl ComboboxStore {
                     self.highlight(el);
                 }
             }
-            "Enter" | " " if key == "Enter" || !editable => {
-                if open {
-                    if !self.click_selected_option() {
-                        return false;
-                    }
+            " " if !editable => self.toggle(),
+            "Enter" if e.key_code() != 229 => {
+                if open && self.current().is_some() {
+                    self.click_selected_option();
                 } else if !editable {
                     self.open();
                 } else {
@@ -216,7 +230,7 @@ pub fn Combobox(
     #[prop(optional)] on_option_submit: Option<Callback<String>>,
     #[prop(default="sm".into(),into)] size: String,
     #[prop(default = "bottom")] position: &'static str,
-    #[prop(default = 250.)] max_dropdown_height: f64,
+    #[prop(default = 220.)] max_dropdown_height: f64,
     #[prop(optional)] styles: Styles,
     children: Children,
 ) -> impl IntoView {
@@ -248,34 +262,40 @@ pub fn ComboboxTarget(
     </button>}
 }
 
+fn option_vars(size: &str) -> String {
+    format!(
+        "--combobox-option-fz:{};--combobox-option-padding:{};",
+        font_size(size),
+        size_var("combobox-option-padding", size)
+    )
+}
+
 pub(crate) fn dropdown(
     store: ComboboxStore,
     position: &'static str,
     max_height: f64,
     size: &str,
     styles: &Styles,
+    options_hidden: Option<Signal<bool>>,
     content: impl Fn() -> AnyView + Send + Sync + 'static,
 ) -> AnyView {
     let node = NodeRef::<leptos::html::Div>::new();
     let mut config = Floating::at(store.target_id(), position);
     config.width = store.width.get_value();
+    config.offset = 8.;
     config.max_height = max_height;
     config.attach(
         node,
         store.opened.into(),
         Callback::new(move |_| store.close()),
     );
-    let mut vars = String::from(FLOAT_CSS);
-    set(&mut vars, "--combobox-option-fz", &font_size(size));
-    set(
-        &mut vars,
-        "--combobox-option-padding",
-        &size_var("combobox-option-padding", size),
-    );
+    let vars = format!("{FLOAT_CSS}{}", option_vars(size));
     let style = styles.css("dropdown", &vars);
     let class = styles.classes("dropdown", &join(&[c::popover::DROPDOWN, css::DROPDOWN]));
     (move||store.opened.get().then(||view!{
         <div node_ref=node class=class.clone() style=style.clone() popover="manual" data-fixed="true"
+            role="presentation" data-composed=flag(options_hidden.is_some())
+            data-hidden=move||flag(options_hidden.is_some_and(|hidden|hidden.get()))
             on:mousedown=move|e|{if !event_target::<web_sys::Element>(&e).matches("input,textarea").unwrap_or(false){e.prevent_default();}}>
             {content()}
         </div>
@@ -291,6 +311,7 @@ pub fn ComboboxDropdown(children: ChildrenFn) -> impl IntoView {
         ctx.height,
         &ctx.size,
         &ctx.styles,
+        None,
         move || children(),
     )
 }
@@ -300,7 +321,8 @@ pub fn ComboboxOptions(
     children: Children,
 ) -> impl IntoView {
     let ctx = expect_context::<ComboContext>();
-    view! {<div id=ctx.store.list_id() class=ctx.styles.classes("options",css::OPTIONS) role="listbox" aria-label=opt(aria_label)>{children()}</div>}
+    view! {<div id=ctx.store.list_id() class=ctx.styles.classes("options",css::OPTIONS)
+    style=ctx.styles.css("options",&option_vars(&ctx.size)) role="listbox" aria-label=opt(aria_label)>{children()}</div>}
 }
 
 #[component]
@@ -452,38 +474,57 @@ impl Binding {
             }
         }
     }
-    fn update(self, item: Option<String>, toggle: bool) {
+    fn add_tags(self, text: &str, separators: &[char]) {
+        let Self::Multiple {
+            value,
+            change,
+            max,
+            tags: true,
+        } = self
+        else {
+            return;
+        };
+        let mut next = value.get_untracked();
+        let mut seen: std::collections::HashSet<_> =
+            next.iter().map(|item| item.to_lowercase()).collect();
+        let initial_count = next.len();
+        for tag in text
+            .split(separators)
+            .map(str::trim)
+            .filter(|t| !t.is_empty())
+        {
+            if next.len() >= max {
+                break;
+            }
+            if seen.insert(tag.to_lowercase()) {
+                next.push(tag.to_owned());
+            }
+        }
+        if next.len() != initial_count {
+            value.set(next.clone());
+            if let Some(f) = change {
+                f.run(next);
+            }
+        }
+    }
+    fn update(self, item: Option<String>) {
         match self {
             Self::Single {
                 value, deselect, ..
             } => {
                 let mut next = item.unwrap_or_default();
-                if deselect && toggle && next == value.get_untracked() {
+                if deselect && next == value.get_untracked() {
                     next.clear();
                 }
                 self.set_text(next);
             }
             Self::Multiple {
-                value,
-                change,
-                tags,
-                max,
+                value, change, max, ..
             } => {
                 let mut next = value.get_untracked();
                 if let Some(item) = item {
-                    let item = if tags { item.trim().to_string() } else { item };
-                    if item.is_empty() {
-                        return;
-                    }
-                    if let Some(i) = next
-                        .iter()
-                        .position(|v| v == &item || tags && v.to_lowercase() == item.to_lowercase())
-                    {
-                        if toggle {
-                            next.remove(i);
-                        } else {
-                            return;
-                        }
+                    if let Some(i) = next.iter().position(|v| v == &item) {
+                        next.remove(i);
                     } else if next.len() < max {
                         next.push(item);
                     } else {
@@ -548,7 +589,7 @@ struct Pick {
     hide_picked: bool,
     limit: usize,
     no_match: String,
-    search: RwSignal<String>,
+    search: Option<RwSignal<String>>,
     search_change: Option<Callback<String>>,
     split: Vec<char>,
     first: bool,
@@ -605,17 +646,41 @@ impl Pick {
         store.set_target_id(target.clone());
         let opened = store.opened;
         let input = NodeRef::<leptos::html::Input>::new();
-        let options = Memo::new(move |_| {
-            let q = if editable {
-                search.get().trim().to_lowercase()
+        let single_select = !auto && !many;
+        let selected_label = Memo::new(move |_| binding.label(data));
+        let search = search.unwrap_or_else(|| RwSignal::new(selected_label.get_untracked()));
+        let text = move || {
+            if auto || !editable {
+                selected_label.get()
             } else {
+                search.get()
+            }
+        };
+        let options = Memo::new(move |_| {
+            let raw = text();
+            let q = if !editable || single_select && selected_label.with(|label| label == &raw) {
                 String::new()
+            } else {
+                raw.trim().to_lowercase()
+            };
+            let picked_tags = match binding {
+                Binding::Multiple {
+                    tags: true, value, ..
+                } => value.with(|items| {
+                    items
+                        .iter()
+                        .map(|t| t.trim().to_lowercase())
+                        .collect::<std::collections::HashSet<_>>()
+                }),
+                _ => Default::default(),
             };
             data.with(|options| {
                 options
                     .iter()
                     .filter(|o| {
-                        if hide_picked && binding.matches(&o.value) {
+                        if (tags && picked_tags.contains(&o.label.trim().to_lowercase()))
+                            || (hide_picked && binding.matches(&o.value))
+                        {
                             return false;
                         }
                         if let Some(f) = filter {
@@ -636,15 +701,32 @@ impl Pick {
                 f.run(text);
             }
         };
+        if single_select && searchable {
+            Effect::watch(
+                move || selected_label.get(),
+                move |label, _, _| {
+                    if search.with_untracked(|current| current != label) {
+                        query(label.clone());
+                    }
+                },
+                false,
+            );
+        }
         let dismiss = move || {
             store.close();
-            query(String::new());
+            if !auto {
+                query(selected_label.get_untracked());
+            }
         };
         let select = move |item: String| {
             if locked() {
                 return;
             }
-            binding.update(Some(item), !tags);
+            if tags {
+                binding.add_tags(&item, &[]);
+            } else {
+                binding.update(Some(item));
+            }
             if many {
                 query(String::new());
             } else {
@@ -664,19 +746,29 @@ impl Pick {
                 store.open();
             }
         };
+        if single_select {
+            Effect::new(move |_| {
+                if opened.get() {
+                    queue_microtask(move || {
+                        if opened.try_get_untracked() == Some(true)
+                            && let Some(active) = store
+                                .options()
+                                .iter()
+                                .find(|el| el.has_attribute("data-combobox-active"))
+                        {
+                            store.active.set_value(Some(active.id()));
+                            ComboboxStore::scroll_to(active);
+                        }
+                    });
+                }
+            });
+        }
         let split = StoredValue::new(split);
         let change = move |e: web_sys::Event| {
-            let mut raw = event_target_value(&e);
-            if tags {
-                split.with_value(|seps| {
-                    let mut parts = raw.split(seps.as_slice()).collect::<Vec<_>>();
-                    let rest = parts.pop().unwrap_or_default().to_string();
-                    for part in parts {
-                        binding.update(Some(part.into()), false);
-                    }
-                    raw = rest;
-                });
+            if locked() {
+                return;
             }
+            let raw = event_target_value(&e);
             if auto {
                 binding.set_text(raw.clone());
             }
@@ -690,6 +782,21 @@ impl Pick {
                 });
             }
         };
+        let commit_tags = move |raw: String| {
+            split.with_value(|seps| binding.add_tags(&raw, seps));
+            query(String::new());
+        };
+        let paste = move |e: web_sys::ClipboardEvent| {
+            if tags
+                && !locked()
+                && let Some(data) = e.clipboard_data()
+            {
+                e.prevent_default();
+                let mut raw = search.get_untracked();
+                raw.push_str(&data.get_data("text/plain").unwrap_or_default());
+                commit_tags(raw);
+            }
+        };
         let key = move |e: KeyboardEvent| {
             if locked() || e.is_composing() {
                 return;
@@ -698,28 +805,43 @@ impl Pick {
                 return;
             }
             let text = search.get_untracked();
-            match e.key().as_str() {
+            let key = e.key();
+            if tags
+                && !text.trim().is_empty()
+                && key.chars().count() == 1
+                && split.with_value(|seps| key.starts_with(seps.as_slice()))
+            {
+                e.prevent_default();
+                commit_tags(text);
+                return;
+            }
+            match key.as_str() {
                 "Enter" if tags && !text.trim().is_empty() => {
                     e.prevent_default();
                     select(text);
                 }
-                "Backspace" if text.is_empty() => {
+                "Backspace" if text.is_empty() || tags && text.trim().is_empty() => {
                     if let Binding::Multiple { value, .. } = binding
                         && let Some(last) = value.with_untracked(|items| items.last().cloned())
+                        && (tags
+                            || !data.with_untracked(|options| {
+                                options.iter().any(|o| o.value == last && o.disabled)
+                            }))
                     {
                         e.prevent_default();
-                        binding.update(Some(last), true);
+                        binding.update(Some(last));
                     }
                 }
                 _ => {}
             }
         };
         let blurred = move || {
-            if tags && on_blur && !locked() {
-                let text = search.get_untracked();
-                if !text.trim().is_empty() {
-                    binding.update(Some(text), false);
-                }
+            if tags && !on_blur {
+                store.close();
+                return;
+            }
+            if tags && !locked() {
+                binding.add_tags(&search.get_untracked(), &[]);
             }
             dismiss();
         };
@@ -728,20 +850,16 @@ impl Pick {
         } else {
             ("input", c::input::INPUT)
         };
-        let text = move || {
-            if editable && opened.get() && !auto {
-                search.get()
-            } else {
-                binding.label(data)
-            }
-        };
         let list = store.list_id();
+        let visible_field = editable || !placeholder.is_empty();
+        let labelled_by = (!field.label.is_empty()).then(|| format!("{}-label", field.id));
+        let list_label = opt(aria_label.clone()).filter(|_| labelled_by.is_none());
         let required = field.required;
         use leptos::attr;
         let aria = (
             attr::role("combobox"),
             attr::aria_label(opt(aria_label)),
-            attr::aria_controls(list.clone()),
+            attr::aria_controls(move || opened.get().then(|| list.clone())),
             attr::aria_expanded(move || opened.get().to_string()),
             attr::aria_activedescendant(move || store.selected.get()),
             attr::aria_haspopup("listbox"),
@@ -752,35 +870,60 @@ impl Pick {
         node_ref=input autocomplete="off" name=auto.then(||name.clone())
         disabled=move||disabled.get() data-disabled=move||flag(disabled.get()) data-error=move||flag(!error.with(String::is_empty))
         data-variant=(!many).then(||field.variant.clone()) data-pointer=flag(many&&!editable)
-        inputmode=(!editable).then_some("none") data-type=many.then_some(if editable{"visible"}else{"hidden"})
+        inputmode=(!editable).then_some("none") data-type=many.then_some(if visible_field{"visible"}else{"hidden"})
+        data-expanded=move||flag(opened.get())
         required=move||required&&binding.empty() readonly=move||!editable||readonly.get()
-        placeholder=move||(!many||binding.empty()).then(||placeholder.clone()) prop:value=text
+        placeholder=opt(placeholder) prop:value=text
         on:focus=move|_|if editable&&!locked(){store.open();}
         on:click=move|_|{
-            if !many&&!locked(){if editable{store.open();}else{toggle();}}
+            if !many&&!locked(){if editable{store.open();}else{store.focus_target(); toggle();}}
         }
-        on:keydown=key on:blur=move|_|blurred() on:input={change} {..aria}/>};
+        on:keydown=key on:blur=move|_|blurred() on:input=change on:paste={paste} {..aria}/>};
+        let can_clear = move || clearable && !binding.empty() && !locked();
         let size = field.size.clone();
         let control = if let Binding::Multiple { value, .. } = binding {
             let pill_size = size.clone();
+            let pill_styles = Styles::default()
+                .class("root", field.class("pill", ""))
+                .style("root", field.styles.css("pill", ""));
+            let clear_padding = match size.as_str() {
+                "xs" => "41px",
+                "md" => "60px",
+                "lg" => "72px",
+                "xl" => "89px",
+                _ => "50px",
+            };
             let pills = move || {
-                value.get().into_iter().map(|item|{
-                let title=data.with(|options|options.iter().find(|o|o.value==item).map(|o|o.label.clone()).unwrap_or_else(||item.clone()));
-                let key=StoredValue::new(item);
-                let remove=Callback::new(move|_|if !locked(){binding.update(Some(key.get_value()),true);});
-                view!{<Pill size=pill_size.clone() remove_label=format!("Remove {title}") disabled=Signal::derive(locked)
-                    on_remove=remove>{title}</Pill>}
-            }).collect_view()
+                value.get().into_iter().map(|item| {
+                    let choice = if tags { None } else {
+                        data.with(|options| options.iter().find(|o| o.value == item).cloned())
+                    };
+                    let removable = !readonly.get() && !choice.as_ref().is_some_and(|o| o.disabled);
+                    let title = choice.map_or_else(|| item.clone(), |o| o.label);
+                    if removable {
+                        let remove = Callback::new(move |_| {
+                            if !locked() {
+                                binding.update(Some(item.clone()));
+                            }
+                        });
+                        view! {<Pill size=pill_size.clone() styles=pill_styles.clone() remove_label=format!("Remove {title}") disabled
+                            on_remove=remove>{title}</Pill>}.into_any()
+                    } else {
+                        view! {<Pill size=pill_size.clone() styles=pill_styles.clone() disabled>{title}</Pill>}.into_any()
+                    }
+                }).collect_view()
             };
             view!{<div id=target class=field.class("input",c::input::INPUT) style=field.styles.css("input","")
                 data-variant=field.variant.clone() data-error=move||flag(!error.with(String::is_empty))
-                data-disabled=move||flag(disabled.get()) data-no-overflow="true"
+                data-disabled=move||flag(disabled.get()) data-no-overflow="true" data-expanded=move||flag(!tags&&opened.get())
                 on:click=move|_|{
                     if locked(){return}
                     if let Some(el)=input.get_untracked(){let _=el.focus();}
                     if editable{store.open();}else{toggle();}
                 }>
-                <div class=field.class("pillsList",c::pill::GROUP) style=field.styles.css("pillsList","") style:--pg-gap=size_var("pg-gap",&size) data-size=size.clone()>
+                <div class=field.class("pillsList",c::pill::GROUP) style=field.styles.css("pillsList","")
+                    style:padding-inline-end=move||(!tags&&can_clear()).then_some(clear_padding)
+                    style:--pg-gap=size_var("pg-gap",&size) data-size=size.clone()>
                     {pills}{control}
                 </div>
             </div>}.into_any()
@@ -788,27 +931,59 @@ impl Pick {
             control.into_any()
         };
         let show_arrow = !auto && !tags;
-        let right = if let Some(right) = right {
-            Some(right.run())
-        } else if clearable {
-            let size = size.clone();
-            Some((move||if !binding.empty()&&!locked(){
-                view!{<CloseButton size=size.clone() attr:aria-label=clear_label.clone()
-                    on:mousedown=move|e|e.prevent_default() on:click=move|_|{binding.update(None,true);dismiss();}/>}.into_any()
-            }else if show_arrow{view!{<ComboboxChevron size=size.clone() error/>}.into_any()}else{().into_any()}).into_any())
-        } else if show_arrow {
+        if show_arrow {
             set(
                 field.styles.styles.entry("wrapper".into()).or_default(),
                 "--input-right-section-pointer-events",
                 "none",
             );
-            Some(view! {<ComboboxChevron size=size.clone() error/>}.into_any())
+        }
+        let right = if let Some(right) = right {
+            RightSection::Static(Some(right.run()))
+        } else if clearable {
+            let clear = Callback::new(move |_| {
+                binding.update(None);
+                query(String::new());
+                if tags {
+                    if let Some(el) = input.get_untracked() {
+                        let _ = el.focus();
+                    }
+                    store.open();
+                }
+            });
+            let button_size = size.clone();
+            let button = move || view! {<ComboboxClearButton on_clear=clear size=button_size.clone() aria_label=clear_label.clone()/>};
+            if show_arrow {
+                let arrow_size = size.clone();
+                let arrow = move || view! {<ComboboxChevron size=arrow_size.clone() error/>};
+                RightSection::Static(Some(
+                    view! {
+                        <InputClearSection clearable=Signal::derive(can_clear) size=size.clone()
+                            clear_section=button default_right_section=arrow/>
+                    }
+                    .into_any(),
+                ))
+            } else {
+                RightSection::when(can_clear, button)
+            }
         } else {
-            None
+            RightSection::Static(
+                show_arrow.then(|| view! {<ComboboxChevron size=size.clone() error/>}.into_any()),
+            )
         };
         let input = field.wrap(control, left.map(|v| v.run()), right, many, !editable);
-        let label = field.label.clone();
-        let styles = field.styles.clone();
+        let mut styles = field.styles;
+        for part in [
+            "dropdown",
+            "options",
+            "option",
+            "group",
+            "groupLabel",
+            "empty",
+        ] {
+            let class = styles.class_names.entry(part.to_owned()).or_default();
+            *class = join(&[&format!("mantine-{}-{part}", field.name), class]);
+        }
         let floating = ChoiceList {
             store,
             position,
@@ -822,9 +997,12 @@ impl Pick {
             aligned,
             reverse,
             many,
-            label,
-            select: Callback::new(select),
-            matches: Callback::new(move |key: String| binding.matches(&key)),
+            label: list_label,
+            labelled_by,
+            select: Callback::new(move |item: Choice| {
+                select(if auto { item.label } else { item.value })
+            }),
+            matches: Callback::new(move |key: String| !auto && !tags && binding.matches(&key)),
         }
         .into_view();
         view!{
@@ -848,77 +1026,108 @@ struct ChoiceList {
     aligned: bool,
     reverse: bool,
     many: bool,
-    label: String,
-    select: Callback<String>,
+    label: Option<String>,
+    labelled_by: Option<String>,
+    select: Callback<Choice>,
     matches: Callback<String, bool>,
 }
 impl ChoiceList {
-    fn into_view(self) -> AnyView {
-        let Self {
-            store,
-            position,
-            max_height,
-            size,
-            styles,
-            options,
-            no_match,
-            option,
-            check,
-            aligned,
-            reverse,
-            many,
-            label,
-            select,
-            matches,
-        } = self;
-        let box_class = styles.classes("options", css::OPTIONS);
-        let list = store.list_id();
-        dropdown(
-            store,
-            position,
-            max_height,
-            &size,
-            &styles.clone(),
-            move || {
-                let styles = styles.clone();
-                let no_match = no_match.clone();
-                let items = move || {
-                    let mut group = None;
-                    let choices = options.get();
-                    if choices.is_empty() {
-                        return view! {<div class=css::EMPTY>{no_match.clone()}</div>}.into_any();
-                    }
-                    choices.into_iter().map(|item|{
-                    let heading=if item.group!=group{
-                        group=item.group.clone();
-                        group.clone().map(|name|view!{<div class=css::GROUP_LABEL>{name}</div>})
-                    }else{None};
-                    let id=StoredValue::new(id("option"));
-                    let value=StoredValue::new(item.value.clone());
-                    let picked=move||value.with_value(|key|matches.run(key.clone()));
-                    let disabled=item.disabled;
-                    let selected=move||store.selected.with(|v|flag(v.as_ref()==Some(&id.get_value())));
-                    let label=if let Some(f)=option{(move||f.run((item.clone(),picked()))).into_any()}
-                        else{view!{<span>{item.label}</span>}.into_any()};
-                    let mark=move||if check&&picked(){
-                        crate::checks::checkmark(css::OPTIONS_DROPDOWN_CHECK_ICON.to_owned(),false.into())
-                    }else if aligned{view!{<span class=css::OPTIONS_DROPDOWN_CHECK_PLACEHOLDER></span>}.into_any()}else{().into_any()};
-                    let (before,after)=if reverse{(label,mark.into_any())}else{(mark.into_any(),label)};
-                    view!{
-                        {heading}
-                        <div id=id.get_value() class=styles.classes("option",&join(&[css::OPTION,css::OPTIONS_DROPDOWN_OPTION]))
-                            style=styles.css("option","") role="option" data-combobox-option="" data-reverse=flag(reverse)
-                            data-combobox-selected=selected data-combobox-disabled=flag(disabled) aria-disabled=flag(disabled)
-                            data-combobox-active=move||flag(picked()) aria-selected=move||picked().to_string()
-                            on:click=move|_|if !disabled{select.run(value.get_value());}>
-                            {before}{after}
-                        </div>
-                    }
-                }).collect_view().into_any()
+    fn row(&self, item: &Choice) -> AnyView {
+        let id = StoredValue::new(id("option"));
+        let key = StoredValue::new(item.value.clone());
+        let matches = self.matches;
+        let picked = move || matches.run(key.get_value());
+        let disabled = item.disabled;
+        let select = self.select;
+        let selected = self.store.selected;
+        let reverse = self.reverse;
+        let content = if let Some(render) = self.option {
+            let item = item.clone();
+            (move || render.run((item.clone(), picked()))).into_any()
+        } else {
+            let aligned = self.aligned;
+            let mark = self.check.then_some(move || {
+                if picked() {
+                    crate::checks::checkmark(
+                        css::OPTIONS_DROPDOWN_CHECK_ICON.to_owned(),
+                        false.into(),
+                    )
+                } else if aligned {
+                    view! {<div class=css::OPTIONS_DROPDOWN_CHECK_PLACEHOLDER></div>}.into_any()
+                } else {
+                    ().into_any()
+                }
+            });
+            let label = view! {<span>{item.label.clone()}</span>};
+            if reverse {
+                (label, mark).into_any()
+            } else {
+                (mark, label).into_any()
+            }
+        };
+        let item = item.clone();
+        view! {
+            <div id=id.get_value() class=self.styles.classes("option",&join(&[css::OPTION,css::OPTIONS_DROPDOWN_OPTION]))
+                style=self.styles.css("option","") role="option" data-combobox-option="true" data-reverse=flag(reverse)
+                data-combobox-selected=move||selected.with(|v|flag(v.as_ref()==Some(&id.get_value())))
+                data-combobox-disabled=flag(disabled) aria-disabled=flag(disabled)
+                data-combobox-active=move||flag(picked()) data-checked=move||flag(picked()) aria-selected=move||picked().to_string()
+                on:click=move|_|if !disabled{select.run(item.clone());}>
+                {content}
+            </div>
+        }.into_any()
+    }
+    fn rows(&self) -> AnyView {
+        self.options.with(|choices| {
+            choices.chunk_by(|a, b| a.group == b.group).map(|group| {
+                let rows = group.iter().map(|item| self.row(item)).collect_view();
+                let Some(label) = &group[0].group else {
+                    return rows.into_any();
                 };
-                view! {<div id=list.clone() class=box_class.clone() role="listbox"
-                aria-label=opt(label.clone()) aria-multiselectable=flag(many)>{items}</div>}
-                .into_any()
+                let id = id("group");
+                view! {
+                    <div role="group" aria-labelledby=id.clone() class=self.styles.classes("group",css::GROUP)
+                        style=self.styles.css("group","")>
+                        <div id=id.clone() class=self.styles.classes("groupLabel",css::GROUP_LABEL)
+                            style=self.styles.css("groupLabel","")>{label.clone()}</div>
+                        {rows}
+                    </div>
+                }.into_any()
+            }).collect_view().into_any()
+        })
+    }
+    fn into_view(self) -> AnyView {
+        let options = self.options;
+        let empty = move || options.with(Vec::is_empty);
+        let hide_empty = self.no_match.is_empty();
+        let height = self.max_height.to_string();
+        let list = std::sync::Arc::new(self);
+        let config = list.clone();
+        dropdown(
+            config.store,
+            config.position,
+            f64::INFINITY,
+            &config.size,
+            &config.styles,
+            Some(Signal::derive(move || hide_empty && empty())),
+            move || {
+                let rows = list.clone();
+                let message = list.no_match.clone();
+                let class = list.styles.classes("empty", css::EMPTY);
+                let style = list.styles.css("empty", "");
+                view! {
+                    <div id=list.store.list_id() class=list.styles.classes("options",css::OPTIONS)
+                        style=list.styles.css("options",&option_vars(&list.size)) role="listbox" aria-label=list.label.clone()
+                        aria-labelledby=list.labelled_by.clone() aria-multiselectable=flag(list.many)>
+                        <ScrollAreaAutosize kind="scroll" max_height=height.clone()
+                            scrollbar_size="var(--combobox-padding)" offset_scrollbars="y">
+                            {move || rows.rows()}
+                        </ScrollAreaAutosize>
+                        {move || (!hide_empty && empty()).then(|| view! {
+                            <div class=class.clone() style=style.clone()>{message.clone()}</div>
+                        })}
+                    </div>
+                }.into_any()
             },
         )
     }
@@ -967,10 +1176,11 @@ pub fn OptionsDropdown(
         aligned: align_check_icon,
         reverse: check_icon_position == "right",
         many: multiple,
-        label,
-        select: Callback::new(move |key| {
+        label: opt(label),
+        labelled_by: None,
+        select: Callback::new(move |item: Choice| {
             if let Some(f) = ctx.submit {
-                f.run(key);
+                f.run(item.value);
             }
         }),
         matches: Callback::new(move |key| value.with(|v| v.contains(&key))),
@@ -1067,14 +1277,14 @@ macro_rules! picker {
             #[prop(default = true)] allow_deselect: bool,
             #[prop(optional)] clearable: bool,
             #[prop(default="Clear".into(),into)] clear_label: String,
-            #[prop(default = 250.)] max_dropdown_height: f64,
+            #[prop(default = 220.)] max_dropdown_height: f64,
             #[prop(default = true)] with_check_icon: bool,
             #[prop(optional)] with_aligned_labels: bool,
             #[prop(optional)] check_icon_right: bool,
             #[prop(optional)] hide_picked_options: bool,
             #[prop(default=usize::MAX)] max_values: usize,
             #[prop(default=usize::MAX)] limit: usize,
-            #[prop(default="No matches".into(),into)] nothing_found_message: String,
+            #[prop(optional, into)] nothing_found_message: String,
             #[prop(default=vec![','])] split_chars: Vec<char>,
             #[prop(default = true)] accept_value_on_blur: bool,
             #[prop(optional)] select_first_option_on_change: bool,
@@ -1106,7 +1316,6 @@ macro_rules! picker {
                 store.opened = open;
             }
             store.change = on_dropdown_change;
-            let search = search_value.unwrap_or_else(|| RwSignal::new(String::new()));
             Pick {
                 data,
                 binding,
@@ -1124,10 +1333,10 @@ macro_rules! picker {
                 check: with_check_icon && !binding.auto() && !binding.tags(),
                 aligned: with_aligned_labels,
                 reverse: check_icon_right,
-                hide_picked: hide_picked_options || binding.tags(),
+                hide_picked: hide_picked_options,
                 limit,
                 no_match: nothing_found_message,
-                search,
+                search: search_value,
                 search_change: on_search_change,
                 split: split_chars,
                 first: select_first_option_on_change,

@@ -44,6 +44,7 @@ export function reference(element, scheme) {
       <div><M.TextInput label="Field" required description="Help" error="Error"/></div>
       <div><M.Textarea rows={3} label="Bio"/></div>
       <div><M.PasswordInput label="Secret" radius="xl"/></div>
+      <div><M.PasswordInput label="Key" rightSection="!" error="Required" leftSection="#"/></div>
       <div><M.NativeSelect label="Pick" data={['One','Two']} error="Invalid" styles={{wrapper:{width:188},input:{fontWeight:600}}}/></div>
       <div><M.Tree data={data} selectOnClick levelOffset="md" aria-label="Tree"/></div>
       <div><M.Progress value={42} size="sm"/></div>
@@ -120,9 +121,15 @@ export function reference(element, scheme) {
         styles={{ root: { height: 96 }, divider: { opacity: 0.75 }, handle: { borderRadius: 4 } }}/></div>
       <div><M.Rating defaultValue={1} count={3}/></div>
       <div><M.Select data={['A','B']} defaultValue="B" label="Pick one" styles={{input:{borderRadius:15}}}/></div>
-      <div><M.MultiSelect data={['A','B']} defaultValue={['B']}/></div>
-      <div><M.Autocomplete data={['A','B']} placeholder="Type here"/></div>
+      <div><M.Select label="City" size="md" data={[
+        {group:'Europe',items:[{value:'par',label:'Paris'},{value:'rom',label:'Rome'},{value:'osl',label:'Oslo',disabled:true}]},
+        {group:'Asia',items:[{value:'tyo',label:'Tokyo'}]},
+      ]} defaultValue="rom" name="city" searchable clearable withAlignedLabels maxDropdownHeight={100}/></div>
+      <div><M.MultiSelect styles={{pill:{fontWeight:700}}} data={[{value:'a',label:'Able'},{value:'b',label:'Baker',disabled:true}]}
+        defaultValue={['b']} placeholder="Choose" clearable/></div>
+      <div><M.Autocomplete data={[{value:'r',label:'Rust'},{value:'j',label:'Java'}]} placeholder="Type here" clearable/></div>
       <div><M.TagsInput label="Tags"/></div>
+      <div><M.MultiSelect data={['A','B']} defaultValue={['B']}/></div>
       <div><M.FileInput label="Upload" placeholder="Choose"/></div>
       <div><M.MaskInput label="Code" mask="99-AAA"/></div>
       <div><M.PinInput length={4} defaultValue="123"/></div>

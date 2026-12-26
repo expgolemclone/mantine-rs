@@ -98,6 +98,7 @@ fn Examples() -> impl IntoView {
                 <div><TextInput label="Field" required=true description="Help" error="Error"/></div>
                 <div><Textarea rows=3 label="Bio"/></div>
                 <div><PasswordInput label="Secret" radius="xl"/></div>
+                <div><PasswordInput label="Key" right_section=||"!" error=String::from("Required") left_section=||"#"/></div>
                 <div><NativeSelect label="Pick" data=choices(["One","Two"]) error=String::from("Invalid") styles=Styles::default().style("wrapper","width:188px").style("input","font-weight:600")/></div>
                 <div><Tree data controller=TreeController::new() select_on_click=true level_offset="md" attr:aria-label="Tree"/></div>
                 <div><Progress value=42.0 size="sm"/></div>
@@ -174,9 +175,15 @@ fn Examples() -> impl IntoView {
                     styles=Styles::default().style("root","height:96px").style("divider","opacity:0.75").style("handle","border-radius:4px")/></div>
                 <div><Rating default_value=1.0 count=3/></div>
                 <div><Select data=choices(["A","B"]) default_value="B" label="Pick one" styles=Styles::default().style("input","border-radius:15px")/></div>
-                <div><MultiSelect data=choices(["A","B"]) default_value=vec!["B".to_string()]/></div>
-                <div><Autocomplete data=choices(["A","B"]) placeholder="Type here"/></div>
+                <div><Select label="City" size="md" data=choices([
+                    Choice::new("par","Paris").group("Europe"), Choice::new("rom","Rome").group("Europe"),
+                    Choice::new("osl","Oslo").group("Europe").disabled(), Choice::new("tyo","Tokyo").group("Asia"),
+                ]) default_value="rom" name="city" searchable=true clearable=true with_aligned_labels=true max_dropdown_height=100./></div>
+                <div><MultiSelect styles=Styles::default().style("pill","font-weight:700") data=choices([Choice::new("a","Able"),Choice::new("b","Baker").disabled()])
+                    default_value=vec!["b".to_string()] placeholder="Choose" clearable=true/></div>
+                <div><Autocomplete data=choices([Choice::new("r","Rust"),Choice::new("j","Java")]) placeholder="Type here" clearable=true/></div>
                 <div><TagsInput label="Tags"/></div>
+                <div><MultiSelect data=choices(["A","B"]) default_value=vec!["B".to_string()]/></div>
                 <div><FileInput label="Upload" placeholder="Choose"/></div>
                 <div><MaskInput label="Code" mask="99-AAA"/></div>
                 <div><PinInput length=4 default_value="123"/></div>

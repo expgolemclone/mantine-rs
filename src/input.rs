@@ -403,6 +403,11 @@ impl InputControl {
                 value.set(text);
             }
         };
+        let autocomplete = if password && autocomplete.is_empty() {
+            "off".to_owned()
+        } else {
+            autocomplete
+        };
         let variant = (!password).then(|| field.variant.clone());
         let part = if password { "innerInput" } else { "input" };
         let input = view! {
@@ -412,6 +417,7 @@ impl InputControl {
                 required=required readonly=move||readonly.get() autofocus=autofocus maxlength=max_length
                 placeholder=opt(placeholder) disabled=move||disabled.get() data-disabled=move||flag(disabled.get())
                 aria-invalid=has_error aria-describedby=field.described() data-error=has_error data-success=has_success data-variant=variant
+                data-invalid=move||flag(password&&!error.with(String::is_empty)) data-with-left-section=flag(password&&left.is_some())
                 prop:value=move||value.get()
                 on:input=move|e|change(event_target_value(&e))
                 on:keydown=move|e|if let Some(f)=on_keydown{f.run(e)}/>
@@ -424,8 +430,13 @@ impl InputControl {
         } else {
             input.into_any()
         };
-        let end = if password {
+        let end = if password && right.is_none() {
             const EYE_BOUNDS: &str = "M0 0h256v256H0z";
+            let toggle_visibility = move || {
+                if !disabled.get_untracked() {
+                    visible.update(|v| *v = !*v);
+                }
+            };
             let toggle = Styles::default()
                 .class(
                     "root",
@@ -437,9 +448,13 @@ impl InputControl {
             RightSection::Static(Some(view!{
                 <ActionIcon variant="subtle" color="gray" disabled=disabled radius=field.radius.clone() styles=toggle
                     attr:tabindex="-1" attr:aria-pressed=move||visible.get().to_string()
-                    attr:aria-label=move||if visible.get(){"Hide password"}else{"Show password"}
-                    on:mousedown=move|e|e.prevent_default()
-                    on:click=move|_|visible.update(|v| *v = !*v)>
+                    attr:aria-label="Toggle password visibility"
+                    on:mousedown=move|e|{e.prevent_default();toggle_visibility();}
+                    on:touchend=move|e|{e.prevent_default();toggle_visibility();}
+                    on:keydown=move|e|if matches!(e.key().as_str()," "|"Enter"){
+                        e.prevent_default();
+                        toggle_visibility();
+                    }>
                     <svg viewBox="0 0 256 256" style="width:var(--psi-icon-size);height:var(--psi-icon-size)" aria-hidden="true"
                         stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">
                         <path d=EYE_BOUNDS stroke="none" fill="none"/>
@@ -457,7 +472,7 @@ impl InputControl {
                     </svg>
                 </ActionIcon>
             }.into_any()))
-        } else if !clear_label.is_empty() {
+        } else if !password && !clear_label.is_empty() {
             RightSection::when(
                 move || !value.with(String::is_empty) && !readonly.get() && !disabled.get(),
                 move || {
@@ -880,10 +895,10 @@ pub fn InputClearSection(
     #[prop(into)] clear_section: ViewFn,
     #[prop(optional, into)] right_section: Option<ViewFn>,
     #[prop(optional, into)] default_right_section: Option<ViewFn>,
-    #[prop(default = "sm")] size: &'static str,
+    #[prop(default = "sm".into(), into)] size: String,
     #[prop(default = "both")] mode: &'static str,
 ) -> impl IntoView {
-    let gap = match size {
+    let gap = match size.as_str() {
         "xs" => 7,
         "md" => 10,
         "lg" => 12,

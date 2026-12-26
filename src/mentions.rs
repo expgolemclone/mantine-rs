@@ -760,6 +760,7 @@ pub fn Mentions(
         max_dropdown_height,
         &size,
         &field.styles,
+        None,
         move || {
             let nothing = nothing_found_message.clone();
             let items = move || {
